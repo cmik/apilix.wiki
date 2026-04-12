@@ -346,21 +346,21 @@ Setting the Bearer Token field to `{{accessToken}}` and switching environments a
 
 ```js
 // Pre-request script: obtain a fresh token if missing
-if (!pm.environment.get('accessToken')) {
-  pm.sendRequest({
-    url: pm.environment.get('tokenUrl'),
+if (!apx.environment.get('accessToken')) {
+  apx.sendRequest({
+    url: apx.environment.get('tokenUrl'),
     method: 'POST',
     header: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: {
       mode: 'urlencoded',
       urlencoded: [
         { key: 'grant_type', value: 'client_credentials' },
-        { key: 'client_id', value: pm.environment.get('clientId') },
-        { key: 'client_secret', value: pm.environment.get('clientSecret') },
+        { key: 'client_id', value: apx.environment.get('clientId') },
+        { key: 'client_secret', value: apx.environment.get('clientSecret') },
       ]
     }
   }, (err, res) => {
-    pm.environment.set('accessToken', res.json().access_token);
+    apx.environment.set('accessToken', res.json().access_token);
   });
 }
 ```
@@ -370,6 +370,6 @@ if (!pm.environment.get('accessToken')) {
 ## See Also
 
 - [Variables & Environments](Variables-and-Environments) — store credentials securely in environment variables
-- [Scripting](Scripting) — `pm.sendRequest()` for scripted auth flows
+- [Scripting](Scripting) — `apx.sendRequest()` for scripted auth flows
 - [Collections & Requests](Collections-and-Requests) — collection-level auth settings
 - [Import & Export](Import-and-Export) — OAuth config is preserved in Postman v2.1 exports
