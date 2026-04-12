@@ -1,5 +1,3 @@
-# Getting Started
-
 This page walks you through installing Apilix, launching it for the first time, and sending your first HTTP request.
 
 ---
