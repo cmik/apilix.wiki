@@ -43,8 +43,8 @@ Download the installer for your platform from the [Releases](https://github.com/
 | Platform | Installer |
 |---|---|
 | macOS | `Apilix-x.x.x.dmg` |
-| Windows | `Apilix Setup x.x.x.exe` |
 | Linux | `Apilix-x.x.x.AppImage` |
+| Windows | `Apilix x.x.x.exe` (portable, no installation required) |
 
 ### From Source (Web Mode)
 
