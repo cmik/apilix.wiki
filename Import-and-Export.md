@@ -1,5 +1,3 @@
-# Import and Export
-
 Apilix can exchange data with other tools through a variety of formats — both on the import side (bringing in requests from Postman, OpenAPI specs, HAR recordings, cURL commands, and HURL files) and on the export side (saving collections to Postman JSON, HAR, or HURL).
 
 ---
