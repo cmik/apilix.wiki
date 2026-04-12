@@ -1,5 +1,3 @@
-# Collections & Requests
-
 Collections are the primary way to organise your API work in Apilix. A collection is a named container that holds folders and requests, along with shared auth, variables, and scripts that apply to everything inside it.
 
 ---
