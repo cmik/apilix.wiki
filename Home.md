@@ -148,14 +148,14 @@ Apilix is composed of three layers:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                    Electron Shell                             │
+│                    Electron Shell                            │
 │  (native APIs: file system, safeStorage, CDP, S3 signing)    │
-│                                                               │
-│  ┌───────────────────────┐   ┌───────────────────────────┐   │
-│  │   React / Vite UI     │◄──►  Express.js API Server    │   │
-│  │   (client/src/)       │   │   (server/index.js)       │   │
-│  │   port 5173           │   │   port 3001               │   │
-│  └───────────────────────┘   └───────────────────────────┘   │
+│                                                              │
+│  ┌───────────────────────┐    ┌──────────────────────────┐   │
+│  │   React / Vite UI     │◄──►│  Express.js API Server   │   │
+│  │   (client/src/)       │    │   (server/index.js)      │   │
+│  │   port 5173           │    │   port 3001              │   │
+│  └───────────────────────┘    └──────────────────────────┘   │
 └──────────────────────────────────────────────────────────────┘
 ```
 
