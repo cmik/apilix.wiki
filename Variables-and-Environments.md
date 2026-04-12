@@ -52,8 +52,8 @@ Variables are resolved at send time — the raw template is stored, not the reso
 | Header value | `Authorization: Bearer {{accessToken}}` |
 | Request body (raw JSON) | `{"userId": "{{userId}}"}` |
 | Form-data field value | `{{formField}}` |
-| Pre-request script | `const url = pm.variables.get('baseUrl')` |
-| Test script | `pm.expect(pm.variables.get('userId')).to.be.a('string')` |
+| Pre-request script | `const url = apx.variables.get('baseUrl')` |
+| Test script | `apx.expect(apx.variables.get('userId')).to.be.a('string')` |
 
 Variable names are **case-sensitive** and must not contain spaces. Whitespace inside `{{ }}` is trimmed automatically.
 
@@ -162,8 +162,8 @@ The Globals editor works exactly like the Environment editor: key/value rows wit
 Globals can be read and written from scripts using:
 
 ```js
-pm.globals.get('sharedToken')
-pm.globals.set('sharedToken', pm.response.json().token)
+apx.globals.get('sharedToken')
+apx.globals.set('sharedToken', apx.response.json().token)
 ```
 
 ---
@@ -182,8 +182,8 @@ Collection variables are scoped to a single collection. They are available to al
 Collection variables are read and written from scripts using:
 
 ```js
-pm.collectionVariables.get('endpoint')
-pm.collectionVariables.set('endpoint', '/api/v2')
+apx.collectionVariables.get('endpoint')
+apx.collectionVariables.set('endpoint', '/api/v2')
 ```
 
 **Typical use cases:**
@@ -242,44 +242,44 @@ The Scope Inspector is read-only — edit values in the respective panel (Enviro
 
 ## Setting Variables from Scripts
 
-Variables can be created, read, and updated at runtime from pre-request or test scripts using the `pm.*` / `apx.*` API.
+Variables can be created, read, and updated at runtime from pre-request or test scripts using the `apx.*` API.
 
 ### Reading variables
 
 ```js
 // Resolved value (highest-priority scope wins)
-const base = pm.variables.get('baseUrl');
+const base = apx.variables.get('baseUrl');
 
 // Scope-specific getters
-const env   = pm.environment.get('accessToken');
-const coll  = pm.collectionVariables.get('resourceId');
-const glob  = pm.globals.get('sharedSecret');
+const env   = apx.environment.get('accessToken');
+const coll  = apx.collectionVariables.get('resourceId');
+const glob  = apx.globals.get('sharedSecret');
 ```
 
 ### Writing variables
 
 ```js
 // Set in a specific scope
-pm.environment.set('accessToken', pm.response.json().token);
-pm.collectionVariables.set('createdId', pm.response.json().id);
-pm.globals.set('sessionId', pm.response.json().session);
+apx.environment.set('accessToken', apx.response.json().token);
+apx.collectionVariables.set('createdId', apx.response.json().id);
+apx.globals.set('sessionId', apx.response.json().session);
 ```
 
 ### Unsetting variables
 
 ```js
-pm.environment.unset('accessToken');
-pm.collectionVariables.unset('createdId');
-pm.globals.unset('sessionId');
+apx.environment.unset('accessToken');
+apx.collectionVariables.unset('createdId');
+apx.globals.unset('sessionId');
 ```
 
 ### Checking if a variable is defined
 
 ```js
-const hasToken = pm.environment.has('accessToken'); // → true / false
+const hasToken = apx.environment.has('accessToken'); // → true / false
 ```
 
-> **Scope note:** `pm.variables.set()` is not supported. Use the scope-specific setters (`pm.environment.set`, `pm.collectionVariables.set`, `pm.globals.set`) to be explicit about where the value is stored.
+> **Scope note:** `apx.variables.set()` is not supported. Use the scope-specific setters (`apx.environment.set`, `apx.collectionVariables.set`, `apx.globals.set`) to be explicit about where the value is stored.
 
 ---
 
@@ -310,8 +310,8 @@ Use a test script on the login request to capture the token and store it for all
 
 ```js
 // Test script on POST /auth/login
-const json = pm.response.json();
-pm.environment.set('accessToken', json.token);
+const json = apx.response.json();
+apx.environment.set('accessToken', json.token);
 ```
 
 Then in every other request's Auth tab, use **Bearer Token** with `{{accessToken}}`.
@@ -324,7 +324,7 @@ Request 1 — create a resource, capture its ID:
 
 ```js
 // Test script on POST /resources
-pm.collectionVariables.set('resourceId', pm.response.json().id);
+apx.collectionVariables.set('resourceId', apx.response.json().id);
 ```
 
 Request 2 — use the captured ID:
@@ -356,8 +356,8 @@ notauser@example.com,anything,404
 
 **Test script:**
 ```js
-pm.test('status matches expected', () => {
-  pm.expect(pm.response.code).to.equal(parseInt(pm.iterationData.get('expectedStatus')));
+apx.test('status matches expected', () => {
+  apx.expect(apx.response.code).to.equal(parseInt(apx.iterationData.get('expectedStatus')));
 });
 ```
 
@@ -366,6 +366,6 @@ pm.test('status matches expected', () => {
 ## See Also
 
 - [Collection Runner](Collection-Runner) — CSV data-driven testing with data row variables
-- [Scripting](Scripting) — full `pm.*` / `apx.*` variable API reference
+- [Scripting](Scripting) — full `apx.*` variable API reference
 - [Variable Scope Inspector](#variable-scope-inspector) — visualise resolved values across all scopes
 - [Collections & Requests](Collections-and-Requests) — collection-level variable settings
