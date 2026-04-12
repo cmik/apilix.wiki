@@ -1,5 +1,3 @@
-# Scripting
-
 Apilix has a built-in JavaScript scripting engine that lets you automate work before and after every HTTP request. Scripts run inside a sandboxed environment with full access to response data, variable stores, and a rich assertion API.
 
 ---
