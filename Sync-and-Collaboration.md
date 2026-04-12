@@ -1,5 +1,7 @@
 Apilix workspaces can be synced to a remote provider so that your collections, environments, and settings are available on multiple machines and can be shared with teammates. This page covers all four sync providers, conflict resolution, and team server administration.
 
+> **Desktop (Electron) only:** Sync and collaboration features are available exclusively in the Electron desktop app. The **Sync** and **Team** tabs are hidden when Apilix is running in a web browser. If you are using the web version, use [Import & Export](Import-and-Export.md) to move data between machines manually.
+
 ---
 
 ## Table of Contents
@@ -257,7 +259,7 @@ For **SSH remotes** (`git@github.com:user/repo.git`), leave Username and Token b
 3. AWS credentials never leave the Electron main process.
 4. The workspace object key is `{prefix}{workspaceId}.json` (default prefix: `apilix/`).
 
-> **Electron (desktop) only** — the S3 provider is not available in browser/web mode.
+> Like all sync providers, the S3 provider requires the Electron desktop app.
 
 ### IAM Permissions Required
 
@@ -488,7 +490,6 @@ WantedBy=multi-user.target
 |---|:---:|:---:|:---:|:---:|
 | Version history on remote | ✅ (git log) | ❌ (unless versioned bucket) | Depends | Depends |
 | No third-party cloud required | ✅ (self-host git) | ❌ | ✅ | ✅ |
-| Browser/web mode support | ✅ | ❌ | ✅ | ✅ |
 | Role-based access | ❌ (via github permissions) | ❌ (via IAM) | Custom | ✅ built-in |
 | Real-time change notifications | ❌ | ❌ | Custom | ✅ |
 | Optimistic conflict locking | ✅ | ❌ | Optional | ✅ |
