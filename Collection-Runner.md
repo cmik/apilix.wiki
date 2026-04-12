@@ -1,5 +1,3 @@
-# Collection Runner
-
 The Collection Runner executes multiple requests from a collection in sequence, repeating them across iterations, optionally driven by a CSV data file. It is the primary tool for automated testing, data-driven API validation, and scripted workflow execution.
 
 ---
