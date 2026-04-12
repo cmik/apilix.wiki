@@ -1,5 +1,3 @@
-# Sync & Collaboration
-
 Apilix workspaces can be synced to a remote provider so that your collections, environments, and settings are available on multiple machines and can be shared with teammates. This page covers all four sync providers, conflict resolution, and team server administration.
 
 ---
