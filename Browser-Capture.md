@@ -4,6 +4,8 @@ Browser Capture intercepts live network traffic from Google Chrome by connecting
 
 > **Security note:** The CDP endpoints in Apilix are restricted to loopback addresses (`127.0.0.1` / `::1`) only. They cannot be reached from external network interfaces.
 
+> **Session note:** Captured traffic is held in memory for the current session only. It is not saved to your workspace and is lost when you reload the app or switch workspaces.
+
 ---
 
 ## Table of Contents
@@ -34,6 +36,7 @@ Browser Capture intercepts live network traffic from Google Chrome by connecting
     - [Investigate a slow endpoint](#investigate-a-slow-endpoint)
     - [Debug cookie issues](#debug-cookie-issues)
     - [Find large responses causing performance issues](#find-large-responses-causing-performance-issues)
+  - [Limitations](#limitations)
 
 ---
 
@@ -314,3 +317,17 @@ After import, the selected entries are automatically deselected.
 1. Sort by **Size** (descending).
 2. Import the largest endpoints.
 3. Add pre-request scripts that log `apx.request.url` to track them in future runs.
+
+---
+
+## Limitations
+
+| Limitation | Detail |
+|---|---|
+| **Not persisted** | All captured entries live in memory only. Reloading the app, switching workspaces, or closing the tab discards everything. |
+| **Response body cap** | Response bodies larger than **1 MB** are truncated on ingestion. The body field will contain `[truncated — body exceeded 1 MB]`. |
+| **Binary responses** | Binary response bodies (images, fonts, etc.) cannot be displayed as text. The body field shows `[binary data]`. |
+| **Detail pane display cap** | Even for bodies within 1 MB, the detail pane renders at most **50 000 characters** for performance. |
+| **Page targets only** | CDP captures the first `page` target found in Chrome. Requests made by service workers, web workers, or separate browser targets (e.g. child windows) may not appear. |
+| **Localhost only** | The CDP endpoint is accessible on `127.0.0.1` / `::1` only. Remote CDP connections are blocked. |
+| **Single Chrome instance** | Only one CDP connection is active at a time. Connecting again disconnects the previous session. |
