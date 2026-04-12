@@ -1,5 +1,3 @@
-# Browser Capture
-
 Browser Capture intercepts live network traffic from Google Chrome by connecting to its built-in [Chrome DevTools Protocol (CDP)](https://chromedevtools.github.io/devtools-protocol/) remote debugging interface. Every HTTP/HTTPS request and response Chrome makes is streamed in real-time to Apilix, where you can inspect headers, bodies, cookies, timing, and then import selected requests directly into your collections.
 
 > **Security note:** The CDP endpoints in Apilix are restricted to loopback addresses (`127.0.0.1` / `::1`) only. They cannot be reached from external network interfaces.
