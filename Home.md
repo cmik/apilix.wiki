@@ -4,6 +4,8 @@
 
 Apilix is a lightweight, open-source API development and testing tool built for developers who want full control over their workflow — without cloud lock-in. It ships as a native **desktop app** (macOS, Windows, Linux) powered by Electron, or as a **self-hosted local web app** running on Node.js.
 
+![Apilix Overview](images/overview.png)
+
 ---
 
 ## Why Apilix?
@@ -43,8 +45,8 @@ Download the installer for your platform from the [Releases](https://github.com/
 | Platform | Installer |
 |---|---|
 | macOS | `Apilix-x.x.x.dmg` |
+| Windows | `Apilix-x.x.x-portable.exe` (portable, no installation required) |
 | Linux | `Apilix-x.x.x.AppImage` |
-| Windows | `Apilix x.x.x.exe` (portable, no installation required) |
 
 ### From Source (Web Mode)
 
@@ -92,6 +94,8 @@ npm run electron:dev
 ---
 
 ## Interface Overview
+
+![Apilix Main Interface](images/main-interface.png)
 
 The Apilix UI is divided into five main zones:
 
