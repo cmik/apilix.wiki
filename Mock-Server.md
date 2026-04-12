@@ -1,5 +1,3 @@
-# Mock Server
-
 The Apilix Mock Server lets you define HTTP and WebSocket endpoints that return controlled responses without a real backend. Use it to develop against a contract before the API exists, test edge cases and error scenarios that are hard to trigger in a live system, and run your collection in isolation.
 
 ---
