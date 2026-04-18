@@ -25,13 +25,13 @@ This page walks you through installing Apilix, launching it for the first time, 
 | Mode | Requirement |
 |---|---|
 | Desktop App | No prerequisites — download and run the installer |
-| Web / Source | Node.js **v18+** and npm **v9+** |
-| Electron Dev | Node.js **v18+** and npm **v9+** |
+| Web / Source | Node.js **v20.19.0+** and npm **v9+** |
+| Electron Dev | Node.js **v20.19.0+** and npm **v9+** |
 
 To verify your Node.js version:
 
 ```bash
-node --version   # should print v18.x.x or higher
+node --version   # should print v20.19.0 or higher
 npm --version    # should print 9.x.x or higher
 ```
 
@@ -155,7 +155,7 @@ When Apilix opens for the first time, a **default workspace** is created automat
 
 | # | Zone | Description |
 |---|---|---|
-| 1 | **Activity Bar** | Far-left icon strip. Click icons to switch the main view: Collections, Environments, Global Variables, Variable Inspector, Collection Runner, Mock Server, Browser Capture. |
+| 1 | **Activity Bar** | Far-left icon strip. Click icons to switch the main view: Collections, Environments, Request History, Collection Runner, Mock Server, Browser Capture. |
 | 2 | **Workspace Switcher** | Dropdown at the top of the sidebar to create or switch workspaces. |
 | 3 | **Sidebar** | Collection tree — shows all collections, folders, and requests. Right-click items for a context menu. |
 | 4 | **Tab Bar** | Each open request gets its own tab. Tabs are independent — you can have multiple requests open simultaneously. An unsaved tab shows a dot indicator. |
