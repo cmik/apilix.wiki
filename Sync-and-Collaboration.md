@@ -1,6 +1,6 @@
 Apilix workspaces can be synced to a remote provider so that your collections, environments, and settings are available on multiple machines and can be shared with teammates. This page covers all four sync providers, conflict resolution, and team server administration.
 
-> **Desktop (Electron) only:** Sync and collaboration features are available exclusively in the Electron desktop app. The **Sync** and **Team** tabs are hidden when Apilix is running in a web browser. If you are using the web version, use [Import & Export](Import-and-Export.md) to move data between machines manually.
+> **S3 provider requires Electron (desktop app):** The S3 / S3-compatible provider generates presigned URLs via the Electron main process, so it only works in the desktop app. All other providers — Git, HTTP Endpoint, and Team Server — work in both desktop and web mode. In web mode, credentials are stored in plaintext `localStorage` — use desktop mode for production.
 
 ---
 
@@ -25,12 +25,12 @@ Apilix workspaces can be synced to a remote provider so that your collections, e
     - [Step-by-step Setup](#step-by-step-setup)
     - [Authentication](#authentication)
     - [Ongoing Usage](#ongoing-usage)
-  - [Provider: Amazon S3](#provider-amazon-s3)
+  - [Provider: Amazon S3 / S3-Compatible](#provider-amazon-s3--s3-compatible)
     - [How it Works (S3)](#how-it-works-s3)
     - [IAM Permissions Required](#iam-permissions-required)
     - [Field Reference (S3)](#field-reference-s3)
     - [Step-by-step Setup (S3)](#step-by-step-setup-s3)
-    - [S3-compatible Storage](#s3-compatible-storage)
+    - [S3-compatible Storage (MinIO, etc.)](#s3-compatible-storage-minio-etc)
   - [Provider: HTTP Endpoint](#provider-http-endpoint)
     - [API Contract](#api-contract)
     - [Field Reference (HTTP)](#field-reference-http)
@@ -54,7 +54,7 @@ All sync providers share the same workspace data model: collections, environment
 | Provider | Best for | Requires |
 |---|---|---|
 | **Git Repository** | Version-controlled history, PR reviews, GitHub/GitLab teams | Git installed on the machine |
-| **Amazon S3** | Cloud backup, simple multi-machine sharing | AWS account + S3 bucket (Electron only) |
+| **Amazon S3 / S3-Compatible** | Cloud backup, simple multi-machine sharing; supports AWS S3 and self-hosted services (MinIO, Backblaze B2, Cloudflare R2) | S3-compatible bucket; Electron desktop app |
 | **HTTP Endpoint** | Custom sync microservice, serverless function | A deployed HTTP endpoint you control |
 | **Team Server** | Real-time collaboration, role-based access, no git knowledge required | A running Apilix Team Server instance |
 
@@ -250,7 +250,7 @@ For **SSH remotes** (`git@github.com:user/repo.git`), leave Username and Token b
 
 ---
 
-## Provider: Amazon S3
+## Provider: Amazon S3 / S3-Compatible
 
 ### How it Works (S3)
 
@@ -279,25 +279,44 @@ For **viewer-only** teammates, grant only `s3:GetObject` and `s3:HeadObject`.
 
 | Field | Required | Notes |
 |---|:---:|---|
+| Endpoint URL | — | Leave blank for AWS S3. Set to server URL for S3-compatible services, e.g. `http://localhost:9000` |
 | Bucket | ✅ | Bucket name, e.g. `my-apilix-bucket` |
-| Region | ✅ | AWS region, e.g. `us-east-1` |
+| Region | — | AWS region, e.g. `us-east-1`. Optional for S3-compatible services |
 | Prefix | — | Key prefix; defaults to `apilix/` |
 | Access Key ID | ✅ | IAM credential, stored encrypted |
 | Secret Access Key | ✅ | IAM credential, stored encrypted |
 
 ### Step-by-step Setup (S3)
 
+**AWS S3:**
+
 1. Create an S3 bucket in the AWS console (block all public access).
 2. Create an IAM user/role with the minimal policy above.
 3. Generate an Access Key ID and Secret Access Key.
-4. Open **Manage Workspaces → Sync → Amazon S3**.
-5. Fill in all five fields and click **Save config**.
-6. Click **Push ↑** — verify the object appears in the S3 console at `{prefix}{workspaceId}.json`.
-7. Share the bucket name, region, prefix, and credentials with teammates; they click **Pull ↓** to get the workspace.
+4. Open **Manage Workspaces → Sync → S3 Storage**.
+5. Leave **Endpoint URL** blank. Fill in Bucket, Region, Access Key ID, and Secret Access Key.
+6. Click **Test connection** to verify, then **Save config**.
+7. Click **Push ↑** — verify the object appears in the S3 console at `{prefix}{workspaceId}.json`.
+8. Share the bucket name, region, prefix, and credentials with teammates; they click **Pull ↓** to get the workspace.
 
-### S3-compatible Storage
+**MinIO / S3-compatible:** See [S3-compatible Storage](#s3-compatible-storage-minio-etc) below.
 
-MinIO, Backblaze B2, DigitalOcean Spaces, Cloudflare R2, and other S3-compatible services all work. For non-AWS endpoints, use the **HTTP Endpoint** provider instead (the S3 provider uses the standard AWS SDK endpoint and does not expose a custom endpoint URL in the UI).
+### S3-compatible Storage (MinIO, etc.)
+
+The S3 provider supports any S3-compatible service by entering an **Endpoint URL**. When an endpoint is set, the AWS SDK is configured with `forcePathStyle: true` automatically, which is required by MinIO and most self-hosted services.
+
+**Step-by-step (MinIO example):**
+
+1. Start MinIO: `docker run -p 9000:9000 minio/minio server /data`
+2. Open the MinIO console (`http://localhost:9001` by default), create a bucket, and generate an Access Key + Secret.
+3. Open **Manage Workspaces → Sync → S3 Storage**.
+4. Set **Endpoint URL** to `http://localhost:9000` (or your MinIO server URL).
+5. Fill in Bucket, Access Key ID, and Secret Access Key. Region is optional.
+6. Click **Test connection** to verify, then **Save config** and **Push ↑**.
+
+Other S3-compatible services (Backblaze B2, Cloudflare R2, DigitalOcean Spaces) follow the same pattern — enter the provider’s endpoint URL and the credentials from your provider’s console.
+
+> **Note on conditional writes:** Default presigned PUT operations are not inherently conditional. For strict optimistic locking, prefer Git, HTTP Endpoint, or Team Server providers.
 
 ---
 
