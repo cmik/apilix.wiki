@@ -327,7 +327,7 @@ In this structure:
 
 ## Using Variables in Auth Fields
 
-All auth fields support `{{variable}}` substitution. This is the recommended way to manage credentials:
+All auth fields support `{{variable}}` substitution and provide live autocomplete as you type. This is the recommended way to manage credentials:
 
 **Environment variables for auth:**
 
