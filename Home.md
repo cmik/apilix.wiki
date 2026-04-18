@@ -32,7 +32,8 @@ Apilix is a lightweight, open-source API development and testing tool built for 
 | 📥 | Import: Postman, OpenAPI, cURL, HAR, Hurl | 🌊 | Chrome CDP browser traffic capture |
 | 📤 | Export: Postman, cURL, Hurl, Code Snippets | 🔍 | Response search, JSONPath/JMESPath tester |
 | 🕸️ | GraphQL with schema introspection | 🏷️ | Network timeline, TLS chain, redirect chain |
-| 🍪 | Cookie manager | ⚡ | Keyboard shortcuts & dark/light theme |
+| 🍪 | Cookie manager | 🕐 | Request History with snapshot re-open |
+| ⚡ | Keyboard shortcuts & dark/light theme | | |
 
 ---
 
@@ -50,7 +51,7 @@ Download the installer for your platform from the [Releases](https://github.com/
 
 ### From Source (Web Mode)
 
-**Prerequisites:** Node.js v18+ and npm v9+
+**Prerequisites:** Node.js v20.19.0+ and npm v9+
 
 ```bash
 # 1. Clone the repository
@@ -101,7 +102,7 @@ The Apilix UI is divided into five main zones:
 
 | Zone | Description |
 |---|---|
-| **Activity Bar** (far left) | Switch between Collections, Environments, Globals, Variables, Runner, Mock Server, and Browser Capture |
+| **Activity Bar** (far left) | Switch between Collections, Environments, Request History, Globals, Variables, Runner, Mock Server, and Browser Capture |
 | **Sidebar** | Collection tree — browse, create, and organize collections, folders, and requests |
 | **Tab Bar** | Open requests as tabs; each tab saves independently |
 | **Request Builder** | Main editor — URL bar, method picker, Params / Headers / Body / Auth / Scripts / Settings tabs |
@@ -129,6 +130,7 @@ The Apilix UI is divided into five main zones:
 ### Advanced Workflows
 - [Collection Runner](Collection-Runner) — Data-driven runs, pause/resume/stop, performance metrics
 - [Mock Server](Mock-Server) — Routes, dynamic responses, WebSocket support, traffic inspector
+- [Request History](Request-History) — Automatic per-workspace request log, day-grouped, snapshot re-open
 - [Sync & Collaboration](Sync-and-Collaboration) — Git, S3, HTTP, Team server sync; conflict resolution
 
 ### Tools
@@ -148,14 +150,14 @@ Apilix is composed of three layers:
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│                    Electron Shell                            │
+│                    Electron Shell                             │
 │  (native APIs: file system, safeStorage, CDP, S3 signing)    │
-│                                                              │
-│  ┌───────────────────────┐    ┌──────────────────────────┐   │
-│  │   React / Vite UI     │◄──►│  Express.js API Server   │   │
-│  │   (client/src/)       │    │   (server/index.js)      │   │
-│  │   port 5173           │    │   port 3001              │   │
-│  └───────────────────────┘    └──────────────────────────┘   │
+│                                                               │
+│  ┌───────────────────────┐   ┌───────────────────────────┐   │
+│  │   React / Vite UI     │◄──►  Express.js API Server    │   │
+│  │   (client/src/)       │   │   (server/index.js)       │   │
+│  │   port 5173           │   │   port 3001               │   │
+│  └───────────────────────┘   └───────────────────────────┘   │
 └──────────────────────────────────────────────────────────────┘
 ```
 
