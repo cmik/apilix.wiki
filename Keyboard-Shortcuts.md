@@ -12,6 +12,7 @@ All global shortcuts use **⌘** (Cmd) on macOS and **Ctrl** on Windows/Linux. S
   - [Sync Shortcuts](#sync-shortcuts)
   - [Modal and Panel Shortcuts](#modal-and-panel-shortcuts)
   - [Script Editor Shortcuts](#script-editor-shortcuts)
+  - [Body Editor Shortcuts](#body-editor-shortcuts)
 
 ---
 
@@ -93,3 +94,19 @@ The Pre-request and Test script editors use [Monaco Editor](https://microsoft.gi
 | **Ctrl Space** | Trigger IntelliSense (autocomplete) |
 
 > The `apx.*` API is registered with Monaco's type definitions, so autocomplete and inline documentation are available for all `apx.*` methods in script editors.
+
+---
+
+## Body Editor Shortcuts
+
+The raw body editors (Raw, GraphQL query, XML) support an inline find bar and a find-and-replace bar.
+
+| Shortcut | Action |
+|---|---|
+| **⌘ F** / **Ctrl F** | Open inline Find bar |
+| **⌘ H** / **Ctrl H** | Open inline Find & Replace bar |
+| **Enter** (in search input) | Jump to next match |
+| **Shift Enter** (in search input) | Jump to previous match |
+| **Escape** | Close the Find / Find & Replace bar |
+
+> Pressing **⌘ F** or **⌘ H** again while the bar is already open in the same mode **closes** it. Switch between Find and Replace via the **Find / Replace** tabs inside the bar.
