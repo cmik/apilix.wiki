@@ -27,11 +27,12 @@ Collections are the primary way to organise your API work in Apilix. A collectio
    - [TLS Certificate Tab](#tls-certificate-tab)
    - [Redirect Chain Tab](#redirect-chain-tab)
 5. [Response Search](#response-search)
-6. [JSONPath / JMESPath Tester](#jsonpath--jmespath-tester)
-7. [Tabbed Editing](#tabbed-editing)
-8. [Collection Tree Actions](#collection-tree-actions)
-9. [Cookie Manager](#cookie-manager)
-10. [Console Panel](#console-panel)
+6. [Body Editor Find & Replace](#body-editor-find--replace)
+7. [JSONPath / JMESPath Tester](#jsonpath--jmespath-tester)
+8. [Tabbed Editing](#tabbed-editing)
+9. [Collection Tree Actions](#collection-tree-actions)
+10. [Cookie Manager](#cookie-manager)
+11. [Console Panel](#console-panel)
 
 ---
 
@@ -175,7 +176,7 @@ Open the **Body** tab to set the request payload. Choose the body mode from the 
 | **Form-data** | Multipart form with optional file upload fields | `multipart/form-data` |
 | **GraphQL** | Query + Variables JSON editor with introspection support | `application/json` |
 
-**Raw mode language selector:** When using Raw mode, select the language (JSON, JavaScript, XML, HTML, Text) from the dropdown to get appropriate syntax highlighting and auto-format.
+**Raw mode language selector:** When using Raw mode, select the language (JSON, JavaScript, XML, HTML, Text) from the dropdown to get appropriate syntax highlighting with the One Dark theme. Press **⌘ F** / **Ctrl F** to search within the editor, or **⌘ H** / **Ctrl H** to open find-and-replace. See [Body Editor Find & Replace](#body-editor-find--replace) for details.
 
 **Form-data file fields:** In Form-data mode, set a field's type to **File** to attach a binary file from your filesystem. The file is sent as a multipart part.
 
@@ -323,6 +324,38 @@ Press `Ctrl+F` while the response body is focused to open an inline search bar. 
 
 ---
 
+## Body Editor Find & Replace
+
+The raw body editors (Raw, GraphQL query, XML) support an inline find bar and a find-and-replace bar.
+
+### Opening the bar
+
+| Shortcut | Opens |
+|---|---|
+| **⌘ F** / **Ctrl F** | Find bar only |
+| **⌘ H** / **Ctrl H** | Find + Replace bar |
+
+Switch between modes using the **Find** and **Replace** tabs at the top of the toolbar. Press **Escape** to close.
+
+### Navigating matches
+
+- Matches are highlighted in the editor as you type.
+- The bar shows the current match position as `2 / 5`.
+- Press **Enter** in the search field to advance to the next match.
+- Press **Shift+Enter** to go to the previous match.
+- Click the **‹** and **›** buttons to navigate matches with the mouse.
+
+### Replacing
+
+1. Open Find & Replace (**⌘ H** / **Ctrl H**).
+2. Type the search term and the replacement text.
+3. Click **Replace** to replace the current match and advance to the next one.
+4. Click **Replace All** to replace every match in one operation.
+
+> Find & Replace only applies to the request body editor. It is not available in the response viewer (which is read-only). Use [Response Search](#response-search) to search response bodies.
+
+---
+
 ## JSONPath / JMESPath Tester
 
 The **expression tester** lets you write extraction expressions against the current response body without leaving Apilix.
@@ -382,6 +415,7 @@ Right-clicking any item in the collection tree reveals a context menu:
 | Rename | Inline rename |
 | Duplicate | Deep-clone the entire collection |
 | Export | Export as Postman v2.1 JSON, cURL, or Hurl |
+| Order items A→Z | Sort all direct children of the collection alphabetically (visible when the collection has 2 or more items) |
 | Delete | Delete the collection and all its contents |
 
 **On a folder:**
@@ -393,6 +427,7 @@ Right-clicking any item in the collection tree reveals a context menu:
 | Settings | Folder auth, variables, and scripts |
 | Rename | Inline rename |
 | Duplicate | Deep-clone this folder and its contents |
+| Order items A→Z | Sort the folder's direct children alphabetically (visible when the folder has 2 or more items) |
 | Delete | Delete the folder and its contents |
 
 **On a request:**
@@ -405,7 +440,7 @@ Right-clicking any item in the collection tree reveals a context menu:
 | Move to | Move the request to another collection/folder |
 | Delete | Remove the request |
 
-**Drag and drop:** Requests and folders can be reordered by dragging within the tree. Dragging across collections or folders moves the item.
+**Drag and drop:** Requests and folders can be reordered by dragging within the tree. Dragging across collections or folders moves the item. You can also drag an item directly onto a collection header — when the collection is closed or empty, it is highlighted with an orange ring and dropping appends the item to the collection's root.
 
 ---
 
