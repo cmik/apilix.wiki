@@ -1,5 +1,3 @@
-# Variables & Environments
-
 Apilix supports `{{variable}}` substitution everywhere — in URLs, query parameters, headers, request bodies, and scripts. Variables are organised into four scopes with a clear priority order, so you can override values at different levels without duplicating data.
 
 ---
@@ -56,6 +54,17 @@ Variables are resolved at send time — the raw template is stored, not the reso
 | Test script | `apx.expect(apx.variables.get('userId')).to.be.a('string')` |
 
 Variable names are **case-sensitive** and must not contain spaces. Whitespace inside `{{ }}` is trimmed automatically.
+
+### Variable Autocomplete
+
+In every text input that accepts `{{variable}}` tokens — URL bar, query parameters, headers, body form fields, path parameters, auth fields, and collection variable values — Apilix shows an autocomplete dropdown as you type.
+
+- Start typing `{{` to open the picker immediately.
+- Continue typing to filter suggestions by variable name.
+- Navigate with **↑ / ↓** arrow keys; confirm with **Enter** or **Tab**; dismiss with **Escape**.
+- Each suggestion shows the variable name and its current resolved value (truncated to 36 characters) so you can pick the right one at a glance.
+
+The suggestion list is drawn from all variables currently in scope (environment, collection, and globals) at the time you are editing.
 
 ---
 
