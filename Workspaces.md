@@ -1,5 +1,3 @@
-# Workspaces
-
 A **workspace** is the top-level isolation unit in Apilix. Everything you see in the UI — collections, environments, variables, cookies, and mock server routes — belongs to the active workspace. Switching workspaces replaces the entire UI context instantly.
 
 This page covers creating and managing workspaces, the automatic snapshot history, and all four sync providers (Git, S3, HTTP Endpoint, Team Server), including conflict resolution.
@@ -14,7 +12,7 @@ This page covers creating and managing workspaces, the automatic snapshot histor
 4. [Automatic Snapshot History](#automatic-snapshot-history)
 5. [Sync Overview](#sync-overview)
 6. [Sync Provider: Git Repository](#sync-provider-git-repository)
-7. [Sync Provider: Amazon S3](#sync-provider-amazon-s3)
+7. [Sync Provider: Amazon S3 / S3-Compatible](#sync-provider-amazon-s3--s3-compatible)
 8. [Sync Provider: HTTP Endpoint](#sync-provider-http-endpoint)
 9. [Sync Provider: Team Server](#sync-provider-team-server)
 10. [Team Server Setup & Administration](#team-server-setup--administration)
@@ -62,6 +60,7 @@ Open the workspace manager by clicking the gear icon next to the workspace name 
 | **Rename** | Click the ✏ pencil icon next to any workspace |
 | **Change accent colour** | Click any colour dot on the left side of a workspace row |
 | **Duplicate** | Click ⧉ — deep-clones all collections, environments, and variables into a new workspace with the same IDs; immediately activates the clone |
+| **Empty workspace** | Click ⊘ — removes all collections from the workspace after confirmation; environments, variables, and mock routes are kept |
 | **Delete** | Click 🗑 — at least one other workspace must exist |
 | **Open data folder** | Click **Open data folder ↗** to reveal the Electron userData directory in the system file manager (desktop only) |
 
@@ -75,6 +74,23 @@ A new workspace starts completely empty. After creation you can:
 ### Duplicating a workspace
 
 Duplication is useful for creating a staging or testing copy of a live workspace. All IDs are preserved in the clone. The duplicate is immediately activated — the original workspace is unchanged.
+
+### Emptying a workspace
+
+The ⊘ button removes every collection from a workspace without deleting the workspace itself. A confirmation prompt is shown before any data is removed.
+
+**What is cleared:**
+- All collections and their requests
+- Collection-scoped variable overrides
+- All open request tabs
+
+**What is kept:**
+- Environments and environment variables
+- Global variables
+- Cookie jar
+- Mock server routes and collections
+
+If the emptied workspace is the currently active one, all open tabs are closed immediately. For inactive workspaces the data is zeroed in storage; no UI state changes occur.
 
 ---
 
@@ -124,7 +140,9 @@ All data is stored in `localStorage`:
 
 ## Automatic Snapshot History
 
-Apilix saves a snapshot of the active workspace automatically after every change (debounced ~1–2 seconds after the last edit). No manual action is needed.
+> **Looking for request history?** This section covers the *workspace snapshot* history — a timeline of collection/environment saves that lets you roll back the entire workspace. For a log of individual HTTP requests you've sent, see [Request History](Request-History).
+
+Apilix saves a snapshot of the active workspace automatically after every change (debounced ~300 ms after the last edit). No manual action is needed.
 
 ![Workspace manager — History tab](images/workspaces-history-tab.png)
 
@@ -187,7 +205,7 @@ Stores the workspace as a `workspace.json` file inside a local git clone that is
 
 ### How it works
 
-1. On first push, Apilix initialises a bare git repo at `{userData}/git-sync/workspaces/{workspaceId}/`.
+1. On first push, Apilix initialises a local git repo at `{userData}/git-sync/workspaces/{workspaceId}/`.
 2. The workspace JSON is written to `workspace.json` and committed.
 3. The commit is pushed to the configured remote using `simple-git`.
 4. On pull, the remote is fetched and `workspace.json` is read back.
@@ -250,9 +268,9 @@ The credential-embedded URL is never stored on disk. For SSH remotes (`git@githu
 
 ---
 
-## Sync Provider: Amazon S3
+## Sync Provider: Amazon S3 / S3-Compatible
 
-Stores the workspace as a JSON object in an S3-compatible bucket. AWS credentials never reach the renderer — presigned URLs are generated inside the Electron main process.
+Stores the workspace as a JSON object in an S3 or S3-compatible bucket (MinIO, Backblaze B2, Cloudflare R2, DigitalOcean Spaces, etc.). AWS credentials never leave the local machine or reach the Apilix API server; the Electron main process uses them to generate presigned URLs.
 
 > **Electron (desktop) only** — this provider is not available in web/browser mode.
 
@@ -276,24 +294,38 @@ Stores the workspace as a JSON object in an S3-compatible bucket. AWS credential
 
 | Field | Required | Notes |
 |---|:---:|---|
+| Endpoint URL | — | Leave blank for AWS S3. Set to server URL for S3-compatible services, e.g. `http://localhost:9000` |
 | Bucket | ✅ | Bucket name, e.g. `my-apilix-bucket` |
-| Region | ✅ | AWS region, e.g. `us-east-1` |
+| Region | — | AWS region, e.g. `us-east-1`. Optional for S3-compatible services |
 | Prefix | — | Object key prefix, defaults to `apilix/` |
 | Access Key ID | ✅ | IAM credential — stored encrypted on disk |
 | Secret Access Key | ✅ | IAM credential — stored encrypted on disk |
 
 ### Step-by-step setup
 
+**AWS S3:**
+
 1. Create an S3 bucket in the AWS console.
 2. Create an IAM user with the minimal policy above and generate credentials.
-3. Open **Manage Workspaces → Sync → Amazon S3**.
-4. Fill in all five fields and click **Save config**.
-5. Click **Push ↑** and verify the object appears in the S3 console at `{prefix}{workspaceId}.json`.
-6. On another machine: fill in the same credentials → **Pull ↓**.
+3. Open **Manage Workspaces → Sync → S3 Storage**.
+4. Leave **Endpoint URL** blank. Fill in Bucket, Region, Access Key ID, and Secret Access Key.
+5. Click **Test connection** to verify, then **Save config**.
+6. Click **Push ↑** and verify the object appears in the S3 console at `{prefix}{workspaceId}.json`.
+7. On another machine: fill in the same credentials → **Pull ↓**.
+
+**MinIO / S3-compatible:** See [S3-compatible storage](#s3-compatible-storage) below.
 
 ### S3-compatible storage
 
-Any S3-compatible service (MinIO, Backblaze B2, DigitalOcean Spaces, Cloudflare R2) works with the same credentials flow. For non-AWS endpoints, use the **HTTP Endpoint** provider instead or set `AWS_ENDPOINT_URL` in the environment before launching the Electron app.
+Any S3-compatible service (MinIO, Backblaze B2, DigitalOcean Spaces, Cloudflare R2) works natively. Set the optional **Endpoint URL** field to your service's server URL (e.g. `http://localhost:9000`). The `forcePathStyle` option is set automatically when an endpoint is provided, which is required by MinIO and most self-hosted services.
+
+**MinIO quick-start:**
+
+1. Run MinIO: `docker run -p 9000:9000 minio/minio server /data`
+2. Create a bucket and generate credentials in the MinIO console (`http://localhost:9001`).
+3. Open **Manage Workspaces → Sync → S3 Storage**, set **Endpoint URL** to `http://localhost:9000`.
+4. Fill in Bucket, Access Key ID, and Secret Access Key (Region is optional).
+5. Click **Test connection** to verify, then **Save config** and **Push ↑**.
 
 > **Note on conditional writes:** Default S3 presigned PUT operations are not inherently conditional. For strict optimistic locking, prefer Git, HTTP Endpoint, or Team Server providers.
 
