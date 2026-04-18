@@ -12,6 +12,7 @@ Apilix has a built-in JavaScript scripting engine that lets you automate work be
   - [Pre-request Scripts](#pre-request-scripts)
   - [Test Scripts](#test-scripts)
   - [Response Object](#response-object)
+  - [XML Response Parsing](#xml-response-parsing)
   - [Assertion Chains — `apx.expect()`](#assertion-chains--apxexpect)
     - [Chainable Words (no-op)](#chainable-words-no-op)
     - [Boolean Getters](#boolean-getters)
@@ -223,6 +224,48 @@ const json = apx.response.json();
 const ct   = apx.response.headers.get('content-type');
 console.log(`${apx.response.code} in ${apx.response.responseTime}ms — ${ct}`);
 ```
+
+---
+
+## XML Response Parsing
+
+`apx.response.xml()`, `apx.response.xmlPath()`, and `apx.response.xmlPathAll()` are available in test scripts only. They require the response body to contain well-formed XML (including SOAP envelopes).
+
+| Method | Returns | Description |
+|---|---|---|
+| `apx.response.xml()` | `Document` | Parses the body with `@xmldom/xmldom` and returns a W3C DOM Document object |
+| `apx.response.xmlPath(expr)` | `string \| null` | Parses body, evaluates the XPath expression, returns text of the first match or `null` |
+| `apx.response.xmlPathAll(expr)` | `string[]` | Parses body, evaluates the XPath expression, returns text of all matches |
+
+A **`xpath`** global object is also available with the full `xpath` library surface:
+
+| Function | Description |
+|---|---|
+| `xpath.select(expr, doc)` | Returns an array of matching nodes |
+| `xpath.select1(expr, doc)` | Returns the first matching node or `undefined` |
+| `xpath.value(expr, doc)` | Returns the text content of the first match or `''` |
+
+```js
+// Extract a SOAP token after login
+apx.test("Token is present", () => {
+  const doc = apx.response.xml();
+  apx.expect(doc != null).to.be.true;                    // guard: parse succeeded
+
+  const token = xpath.value('//token', doc);             // full xpath API
+  apx.expect(token).to.be.a('string').and.not.empty;
+  apx.environment.set('authToken', token);
+});
+
+// One-liner shorthand
+const token = apx.response.xmlPath('//token');           // null if not found
+apx.environment.set('authToken', token);
+
+// All matches
+const ids = apx.response.xmlPathAll('//item/id');
+console.log('Item IDs:', ids);
+```
+
+> **Note:** XPath expressions must target plain element names (e.g. `//token`) or use namespace-agnostic predicates (`//*[local-name()='token']`) for namespaced elements. The parser uses `text/xml` mode so namespace declarations in the envelope are preserved.
 
 ---
 
@@ -682,6 +725,7 @@ Click the **Snippets** button in the script editor to open the Snippet Library. 
 | **Headers** | Content-Type is JSON, Header exists, Store header value |
 | **Advanced Assertions** | JSON Schema validation, Partial object match, Deep property check, Array has exact members, Array includes members, Value is one of, Every array item satisfies predicate, Custom predicate assertion, Number type guards, String starts/ends with, Soft assertions block |
 | **Test Control** | Skip a test, Conditionally skip test |
+| **XML / SOAP Responses** | Parse XML with XPath, Extract XML value (one-liner), Extract all XML values |
 
 ---
 
@@ -803,6 +847,39 @@ apx.test("Full response validation", () => {
 
   apx.assertAll('user object validation');
 });
+```
+
+---
+
+### Pattern 6 — Parse a SOAP Response
+
+Extract a security token returned inside a SOAP envelope and store it for subsequent requests.
+
+**POST /auth/soap — test script:**
+
+```js
+apx.test("SOAP login succeeded", () => {
+  apx.response.to.have.status(200);
+});
+
+// Parse the SOAP envelope and extract the token
+const token = apx.response.xmlPath('//token');
+if (!token) {
+  console.error('Token not found in SOAP response');
+} else {
+  apx.environment.set('authToken', token);
+  console.log('Token captured from SOAP response');
+}
+```
+
+For responses with XML namespaces, use the `xpath` global with a namespace-agnostic predicate:
+
+```js
+const doc = apx.response.xml();
+const node = xpath.select1('//*[local-name()="SessionToken"]', doc);
+if (node) {
+  apx.environment.set('sessionToken', node.textContent || node.nodeValue || '');
+}
 ```
 
 ---
