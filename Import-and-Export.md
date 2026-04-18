@@ -1,4 +1,4 @@
-Apilix can exchange data with other tools through a variety of formats — both on the import side (bringing in requests from Postman, OpenAPI specs, HAR recordings, cURL commands, and HURL files) and on the export side (saving collections to Postman JSON, HAR, or HURL).
+Apilix can exchange data with other tools through a variety of formats — both on the import side (bringing in requests from Postman, Insomnia, OpenAPI specs, HAR recordings, cURL commands, and HURL files) and on the export side (saving collections to Postman JSON, HAR, or HURL).
 
 ---
 
@@ -10,6 +10,7 @@ Apilix can exchange data with other tools through a variety of formats — both 
   - [Opening the Export Dialog](#opening-the-export-dialog)
   - [Import — Upload File](#import--upload-file)
   - [Import — JSON (Paste)](#import--json-paste)
+  - [Import — Insomnia](#import--insomnia)
   - [Import — cURL](#import--curl)
     - [Steps](#steps)
   - [Import — HURL](#import--hurl)
@@ -30,6 +31,7 @@ Apilix can exchange data with other tools through a variety of formats — both 
   - [Selecting Collections and Environments](#selecting-collections-and-environments)
   - [Format Reference](#format-reference)
   - [Common Workflows](#common-workflows)
+    - [Import from Insomnia](#import-from-insomnia)
     - [Import from Postman](#import-from-postman)
     - [Seed a collection from an OpenAPI spec](#seed-a-collection-from-an-openapi-spec)
     - [Record browser traffic and export as HAR](#record-browser-traffic-and-export-as-har)
@@ -46,7 +48,7 @@ Click **Import** in the Sidebar toolbar (or use the keyboard shortcut) to open t
 | Tab | What it imports |
 |---|---|
 | **Upload File** | Any supported file type via file picker or drag-and-drop |
-| **JSON** | Postman Collection v2.1 or Environment JSON pasted as text |
+| **JSON** | Postman Collection v2.1, Environment JSON, or Insomnia export (v4 JSON / v5 YAML) pasted as text |
 | **cURL** | A single `curl` command pasted as text |
 | **HURL** | One or more requests in HURL format |
 | **OpenAPI** | OpenAPI 3.x or Swagger 2.0 spec (YAML or JSON) — paste, URL, or file |
@@ -70,6 +72,8 @@ The **Upload File** tab accepts files via a click-to-browse picker or by draggin
 
 | Extension | Detected as |
 |---|---|
+| `.json` (with `__export_format: 4` + `resources` keys) | Insomnia v4 export |
+| `.yaml` / `.yml` (with `type: collection.insomnia.rest/…` key) | Insomnia v5 export |
 | `.json` (with `info` + `item` keys) | Postman Collection v2.1 |
 | `.json` (with `name` + `values` keys) | Postman Environment |
 | `.json` / `.yaml` / `.yml` (with `openapi` or `swagger` key) | OpenAPI / Swagger spec |
@@ -84,15 +88,103 @@ Each file is processed independently. Success and error messages are shown after
 
 ## Import — JSON (Paste)
 
-The **JSON** tab accepts raw Postman-compatible JSON pasted into a text area.
+The **JSON** tab accepts raw JSON pasted into a text area.
 
-**Supported payloads:**
+**Supported payloads (auto-detected):**
 
+- **Insomnia v4 export (JSON)** — must contain `__export_format: 4` and a `resources` array. Creates one collection per workspace and one environment per named environment with data.
+- **Insomnia v5 export (YAML or JSON)** — must contain `type: collection.insomnia.rest/5.x` and a `collection` array. Creates one collection and optionally one environment.
 - **Postman Collection v2.1** — must contain `info` and `item` keys. Creates a new collection.
 - **Postman Environment** — must contain `name` and `values` keys. Creates a new environment.
 - **OpenAPI / Swagger JSON** — if the pasted object contains an `openapi` or `swagger` root key, it is parsed as an OpenAPI spec and a new collection is created.
 
+See [Import — Insomnia](#import--insomnia) for full details on both Insomnia formats.
+
 Click **Import** after pasting. An error is shown if the JSON is malformed or in an unrecognised format.
+
+---
+
+## Import — Insomnia
+
+Apilix imports both **Insomnia v4** (`.json`, legacy format) and **Insomnia v5** (`.yaml`/`.yml`, produced by Insomnia 10+). Both formats are auto-detected — no manual format selection is needed.
+
+### Insomnia v4 (JSON)
+
+Produced by **Insomnia ≤ 9** via the Application Menu → Preferences → Data → Export Data.
+
+#### Steps
+
+1. In Insomnia, open **Application Menu → Preferences → Data → Export Data**.
+2. Select **All** or choose specific workspaces. Keep the format as **Insomnia v4** and save the `.json` file.
+3. In Apilix: **Import → Upload File** → select the file (or drag and drop it onto the panel).
+   Alternatively: **Import → JSON** → paste the file contents.
+4. Apilix shows a confirmation: `Insomnia import: N collection(s), M environment(s).`
+
+**What gets imported:** One **collection per workspace**. Request groups (folders) become nested folders (unlimited depth). Each workspace's named environments with at least one variable become Apilix environments.
+
+### Insomnia v5 (YAML)
+
+Produced by **Insomnia 10+** via the collection **Export** button in the top-right of the collection view.
+
+#### Steps
+
+1. In Insomnia, open the collection you want to export.
+2. Click the **⋮ menu → Export** and save the `.yaml` file.
+3. In Apilix: **Import → Upload File** → select the `.yaml` file (or drag and drop it).
+   Alternatively: **Import → JSON** → paste the YAML text.
+4. Apilix shows a confirmation: `Insomnia import: 1 collection(s), M environment(s).`
+
+**What gets imported:** One **collection** with all requests from the flat `collection[]` array. If the `environments` block has at least one variable, one Apilix environment is created.
+
+> **Note:** Insomnia v5 exports one collection per file. If you have multiple collections, export them separately and import each file.
+
+### What gets imported — request fields
+
+This mapping applies to both v4 and v5 requests.
+
+| Insomnia field | Apilix mapping |
+|---|---|
+| `method` | HTTP method (uppercased; defaults to `GET` if empty) |
+| `url` | Request URL |
+| `headers` | Request headers (disabled headers are excluded) |
+| `parameters` | URL query parameters (disabled params are excluded) |
+| `body` | Request body — see [Body types](#body-types) below |
+| `authentication` | Request auth — see [Auth types](#auth-types) below |
+| `description` | Request description |
+
+#### Body types
+
+| Insomnia `mimeType` | Apilix body mode |
+|---|---|
+| `application/json` | Raw (language: JSON) |
+| `text/plain`, `text/html` | Raw (language: text) |
+| `text/xml`, `application/xml` | Raw (language: XML) |
+| `application/x-www-form-urlencoded` | URL-encoded form (disabled params excluded) |
+| `multipart/form-data` | Form data (disabled params excluded) |
+| `application/graphql` | GraphQL (query + variables extracted) |
+| other / empty | Raw fallback if text is present; otherwise no body |
+
+#### Auth types
+
+| Insomnia `authentication.type` | Apilix auth type |
+|---|---|
+| `bearer` | Bearer Token |
+| `basic` | Basic Auth (username + password) |
+| `apikey` | API Key (header or query, depending on `addTo`) |
+| `oauth2` | OAuth 2.0 (token must be configured manually after import) |
+| anything else, or `disabled: true` | No auth |
+
+#### Environments
+
+Each Insomnia `environment` resource with at least one variable is imported as an **Apilix environment**. The environment name is preserved.
+
+Insomnia stores variable values as plain text, numbers, or booleans. Apilix converts all values to strings; non-string values are serialised with `JSON.stringify`.
+
+> **Note about base environments:** Insomnia creates a hidden "Base Environment" per workspace alongside named sub-environments. If the base environment has variables defined, it appears as a regular environment in Apilix. Base and named environments are imported as peers — Apilix does not have an environment hierarchy.
+
+### Variable syntax compatibility
+
+Both Insomnia and Apilix use `{{variableName}}` syntax for variable references. No conversion is needed — URLs, headers, and body text that reference `{{vars}}` work immediately after import.
 
 ---
 
@@ -289,6 +381,8 @@ The heading shows a running count: `Collections (3/10)`.
 
 | Format | Import | Export | Use case |
 |---|---|---|---|
+| Insomnia v4 JSON | ✅ | — | Migrate from Insomnia ≤ 9 (multi-workspace, collections + environments) |
+| Insomnia v5 YAML | ✅ | — | Migrate from Insomnia 10+ (single collection + environment per file) |
 | Postman Collection v2.1 JSON | ✅ | ✅ | Share with Postman / other Apilix users |
 | Postman Environment JSON | ✅ (import) | ✅ (Postman format) | Move environments between tools |
 | OpenAPI 3.x / Swagger 2.0 | ✅ (YAML + JSON + URL) | — | Bootstrap collection from an API spec |
@@ -299,6 +393,29 @@ The heading shows a running count: `Collections (3/10)`.
 ---
 
 ## Common Workflows
+
+### Import from Insomnia
+
+**Insomnia ≤ 9 (v4 JSON):**
+
+1. Open the **Application Menu → Preferences → Data → Export Data**.
+2. Select **All workspaces** (or choose specific ones). Keep the format as **Insomnia v4**. Save the `.json` file.
+3. In Apilix: **Import → Upload File** → select the exported `.json` file.
+4. All workspaces become collections and all named environments with variables are created automatically.
+
+**Insomnia 10+ (v5 YAML):**
+
+1. Open the collection you want to export.
+2. Click the **⋮ menu → Export** and save the `.yaml` file.
+3. In Apilix: **Import → Upload File** → select the `.yaml` file.
+4. One collection is created; if the base environment has variables, one environment is created.
+
+**Both formats:**
+
+- Variable syntax (`{{variableName}}`) is identical between Insomnia and Apilix — no conversion needed.
+- If your requests use `{{variables}}`, verify those values are set in the corresponding Apilix environment after import.
+
+> **OAuth 2.0 note:** Insomnia's OAuth 2 configuration (client ID, secret, token URL, scopes) is not transferable from the export format. Apilix creates the auth entry with type `oauth2` but the credentials must be re-entered in the request's **Auth** panel after import.
 
 ### Import from Postman
 
