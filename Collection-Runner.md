@@ -34,6 +34,12 @@ The Collection Runner executes multiple requests from a collection in sequence, 
     - [Jump to a Named Request](#jump-to-a-named-request)
     - [Stop the Run](#stop-the-run)
     - [Jump by Request ID](#jump-by-request-id)
+  - [Run History and Saved Runs](#run-history-and-saved-runs)
+    - [Automatic Recent Runs](#automatic-recent-runs)
+    - [Saving a Run Manually](#saving-a-run-manually)
+    - [Browsing Runs in the Sidebar](#browsing-runs-in-the-sidebar)
+    - [Loading a Past Run](#loading-a-past-run)
+    - [Persistence and Limits](#persistence-and-limits)
   - [Common Patterns](#common-patterns)
     - [Pattern 1 — Login Once, Use Token Everywhere](#pattern-1--login-once-use-token-everywhere)
     - [Pattern 2 — Data-driven CRUD Test](#pattern-2--data-driven-crud-test)
@@ -348,6 +354,82 @@ For collections where multiple requests share the same name, use the ID-based va
 ```js
 apx.execution.setNextRequestById('a1b2c3d4-...');
 ```
+
+---
+
+## Run History and Saved Runs
+
+Apilix automatically tracks the last 5 completed runs per workspace and lets you save any run under a custom name for later review or re-execution.
+
+### Automatic Recent Runs
+
+Every run that completes or is stopped is automatically added to the **Recent** list in the Runner Runs sidebar. Up to 5 runs are kept; once the limit is reached the oldest entry is replaced.
+
+Recent runs are saved without any manual action on your part — they are there the moment the run finishes.
+
+### Saving a Run Manually
+
+To preserve a run beyond the 5-entry rolling limit, save it with a custom name:
+
+1. After a run completes (or is stopped), click the **Save Run** button that appears in the top-right corner of the results panel.
+2. Type a name in the **Save Run** dialog (e.g. `Baseline v1.2 — staging`).
+3. Press **Enter** or click **Save**.
+
+The run is added to the **Saved** section of the Runner Runs sidebar and persists indefinitely until you delete it.
+
+> **Tip:** The name field is pre-filled with the auto-generated label (`Collection Name — HH:MM:SS`) so you can see what you're naming before committing.
+
+### Browsing Runs in the Sidebar
+
+Click the **▶ Runner** icon in the Activity Bar to open the Runner panel. When runs exist, the sidebar shows two sections:
+
+| Section | Contents |
+|---|---|
+| **Recent** | Up to 5 auto-saved runs, newest first. A **(N/5)** badge shows how full the buffer is. Click **Clear** to remove all recent entries. |
+| **Saved** | All manually saved runs, newest first. Each row has a delete button (hover to reveal). |
+
+Each run row shows:
+
+| Element | Description |
+|---|---|
+| **Name** | Custom name (saved runs) or auto-generated label (recent runs) |
+| **Collection name** | The collection the run was executed against |
+| **Relative time** | e.g. `3m ago`, `2h ago`, `1d ago` |
+| **Summary badge** | Total requests, passing tests (✓), failing tests (✗), and network errors (!). Badge is green when all tests pass, yellow when some fail, red when there are errors. |
+
+### Loading a Past Run
+
+Click any run row in the sidebar to load it into the Runner panel:
+
+1. The Runner panel opens (or comes into focus).
+2. The configuration is restored to match the original run: collection, selected requests, execution order, iterations, delay, and advanced settings.
+3. The original results are displayed in the results panel.
+4. A **Viewing saved run** notice appears at the top of the results panel as a reminder that you are looking at historical data.
+
+From this state you can:
+
+- **Analyse the results** as-is.
+- **Click Run** to re-execute with the same configuration. The notice disappears and new live results replace the historical ones. The new run is automatically added to Recent.
+- **Modify any config** before re-running (e.g. change the iteration count or target environment).
+- **Dismiss the notice** by clicking **×** without triggering a run.
+
+### Persistence and Limits
+
+| Detail | Value |
+|---|---|
+| Recent run buffer | 5 runs per workspace (oldest dropped automatically) |
+| Saved run limit | Unlimited — delete manually when no longer needed |
+| Persistence debounce | 500 ms after each change |
+| Workspace isolation | Each workspace has its own independent run history |
+
+**Storage locations:**
+
+| Mode | File |
+|---|---|
+| Desktop (Electron) | `<userData>/workspaces/<workspaceId>/runner-recent.json` and `runner-saved.json` |
+| Browser / Web mode | `localStorage` keys `apilix_runner_recent_<workspaceId>` and `apilix_runner_saved_<workspaceId>` |
+
+Workspace transitions (create, switch, duplicate) reset both recent and saved run lists in memory. The files for the previous workspace are preserved on disk and reloaded if you switch back.
 
 ---
 
