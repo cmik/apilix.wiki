@@ -856,3 +856,4 @@ This cycle repeats until the apply succeeds. Because the pipeline always default
 - [Workspaces](Workspaces) — workspace contents, local storage layout, and snapshot history
 - [Variables & Environments](Variables-and-Environments) — what's included in a sync snapshot
 - [Import & Export](Import-and-Export) — moving data without a sync provider
+- [Security & Encrypted Data](Security-and-Encrypted-Data) — OS keychain encryption, remote data encryption, sync credential storage
