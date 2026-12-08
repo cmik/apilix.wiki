@@ -1,3 +1,5 @@
+# Mock Server
+
 The Apilix Mock Server lets you define HTTP and WebSocket endpoints that return controlled responses without a real backend. Use it to develop against a contract before the API exists, test edge cases and error scenarios that are hard to trigger in a live system, and run your collection in isolation.
 
 ---
@@ -157,6 +159,24 @@ Click **✕** on a route row. The deletion is immediate.
 | **Path** | URL path with optional path parameters (e.g. `/api/users/:id`, `/api/v2/items/:category/:id`) |
 
 Path parameters declared with `:name` are available in response body templates as `{{param.name}}` and in scripts as `req.params.name`.
+
+You can also constrain a path parameter with a regex at the segment level using `:name(pattern)`:
+
+- `:id([0-9]+)` matches digits only
+- `:slug([a-z-]+)` matches lowercase slugs with dashes
+
+Examples:
+
+- `/orders/:id([0-9]+)`
+- `/users/:username([a-z0-9_-]+)/posts/:postId([0-9]+)`
+
+Matching behavior:
+
+- Regex constraints are anchored to the full segment (the entire segment must match)
+- Malformed constrained segments do not match requests
+- Routes are still matched in route order; first enabled match wins
+
+Route matching behavior is the same in Electron desktop and browser mode because matching runs in the backend mock server.
 
 ### Status Code and Delay
 
@@ -576,3 +596,7 @@ Delay: 1000
 - [Scripting](Scripting) — pre-request and test scripts for requests hitting the mock server
 - [Import & Export](Import-and-Export) — HAR import for capturing real traffic
 - [Collections & Requests](Collections-and-Requests) — building the collection to import routes from
+
+## Calling the mock server from another device
+
+By default only this computer can call the mock server, using `localhost`, `127.0.0.1`, `[::1]` or a name listed in `APILIX_ALLOWED_HOSTS`. Check **Allow other devices** before clicking **Start** to reach it from a phone or another machine. The choice is not saved.

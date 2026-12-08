@@ -1,3 +1,5 @@
+# Import and Export
+
 Apilix can exchange data with other tools through a variety of formats — both on the import side (bringing in requests from Postman, Insomnia, OpenAPI specs, HAR recordings, cURL commands, and HURL files) and on the export side (saving collections to Postman JSON, HAR, or HURL).
 
 ---
@@ -18,14 +20,18 @@ Apilix can exchange data with other tools through a variety of formats — both 
   - [Import — OpenAPI / Swagger](#import--openapi--swagger)
     - [Paste spec text](#paste-spec-text)
     - [Import from URL](#import-from-url)
+      - [Selective request import](#selective-request-import)
+      - [Host rewrite before import](#host-rewrite-before-import)
     - [Upload a spec file](#upload-a-spec-file)
     - [How endpoints are mapped](#how-endpoints-are-mapped)
+  - [Import — From docs (text, Markdown, HTML)](#import--from-docs-text-markdown-html)
   - [Import — HAR](#import--har)
     - [Steps](#steps-2)
   - [Export Formats](#export-formats)
     - [Postman JSON](#postman-json)
     - [HAR](#har)
     - [HURL](#hurl)
+    - [API documentation](#api-documentation)
   - [Exporting — Web Mode](#exporting--web-mode)
   - [Exporting — Desktop (Electron)](#exporting--desktop-electron)
   - [Selecting Collections and Environments](#selecting-collections-and-environments)
@@ -96,7 +102,7 @@ The **JSON** tab accepts raw JSON pasted into a text area.
 - **Insomnia v4 export (JSON)** — must contain `__export_format: 4` and a `resources` array. Creates one collection per workspace and one environment per named environment with data.
 - **Insomnia v5 export (YAML or JSON)** — must contain `type: collection.insomnia.rest/5.x` and a `collection` array. Creates one collection and optionally one environment.
 - **Postman Collection v2.1** — must contain `info` and `item` keys. Creates a new collection.
-- **Postman Environment** — must contain `name` and `values` keys. Creates a new environment.
+- **Postman Environment** — must contain `name` and `values` keys. Creates a new environment. Variable keys are trimmed of surrounding whitespace; empty keys are discarded.
 - **OpenAPI / Swagger JSON** — if the pasted object contains an `openapi` or `swagger` root key, it is parsed as an OpenAPI spec and a new collection is created.
 
 See [Import — Insomnia](#import--insomnia) for full details on both Insomnia formats.
@@ -123,6 +129,8 @@ Produced by **Insomnia ≤ 9** via the Application Menu → Preferences → Data
 
 **What gets imported:** One **collection per workspace**. Request groups (folders) become nested folders (unlimited depth). Each workspace's named environments with at least one variable become Apilix environments.
 
+> **Variable key normalisation:** On import, all variable keys are automatically trimmed of leading and trailing whitespace. Keys that are empty after trimming are silently discarded.
+
 ### Insomnia v5 (YAML)
 
 Produced by **Insomnia 10+** via the collection **Export** button in the top-right of the collection view.
@@ -138,6 +146,8 @@ Produced by **Insomnia 10+** via the collection **Export** button in the top-rig
 **What gets imported:** One **collection** with all requests from the flat `collection[]` array. If the `environments` block has at least one variable, one Apilix environment is created.
 
 > **Note:** Insomnia v5 exports one collection per file. If you have multiple collections, export them separately and import each file.
+>
+> **Variable key normalisation:** Variable keys are automatically trimmed of surrounding whitespace on import. Empty keys are silently discarded.
 
 ### What gets imported — request fields
 
@@ -264,7 +274,42 @@ Paste a YAML or JSON spec directly into the text area, then click **Import from 
 
 ### Import from URL
 
-Enter the public URL of the spec (e.g. `https://petstore3.swagger.io/api/v3/openapi.json`) and click **Import from URL**. Apilix fetches the spec server-side, parses it, and creates a collection.
+Enter the public URL of the spec (e.g. `https://petstore3.swagger.io/api/v3/openapi.json`) and click **Fetch** or **Import**. Apilix fetches the spec directly in the browser and parses it before creating a collection.
+
+Two optional **OpenAPI-only** switches appear above the URL field:
+
+| Switch | What it does |
+|---|---|
+| **Select requests before import** | After fetching, shows a filterable preview list of every endpoint. Only checked requests are imported. |
+| **Rewrite hosts before import** | After fetching, shows a mapping row for each detected base host. Enter a replacement (or an environment variable token such as `{{baseUrl}}`) for each one. |
+
+When either switch is on, the button label changes to **Fetch** to indicate that clicking it shows the preview panel rather than importing immediately. After configuring the preview, click **Import Previewed Requests** to complete the import.
+
+> Both switches are independent. You can use one, both, or neither.
+
+#### Selective request import
+
+1. Check **Select requests before import**.
+2. Enter the spec URL and click **Fetch**.
+3. The preview panel lists every endpoint (`METHOD /path`, tag). All are checked by default.
+4. Uncheck individual endpoints, or use the **Filter** field to narrow the list and then click **Select all** to select only the visible rows.
+5. The selection count shows how many requests will be imported.
+6. Click **Import Previewed Requests**.
+
+Tag folders (tree structure) and collection-level authentication are preserved — empty folders (all requests deselected) are pruned automatically.
+
+#### Host rewrite before import
+
+1. Check **Rewrite hosts before import**.
+2. Enter the spec URL and click **Fetch**.
+3. The preview panel shows a row for each unique host detected in the spec (e.g. `https://api.example.com`).
+4. Type the replacement value in the right-hand field for each host you want to change:
+   - A literal URL: `https://staging.example.com`
+   - An environment variable token: `{{baseUrl}}`
+   - Leave a row blank to keep that host unchanged.
+5. Click **Import Previewed Requests**.
+
+Only the `raw` URL of each request is rewritten. Requests whose URLs do not start with a given host are unaffected.
 
 ### Upload a spec file
 
@@ -288,6 +333,16 @@ Switch to the **Upload File** tab and drop a `.yaml`, `.yml`, or `.json` OpenAPI
 `operationId` is used as the request name when available; otherwise `METHOD /path` is used.
 
 ---
+
+## Import — From docs (text, Markdown, HTML)
+
+The **From docs** tab of the Import dialog rebuilds requests from API documentation you paste or load as a text, Markdown or HTML file (PDF is not supported). It works in this order:
+
+1. Credentials found in the text are replaced by `{{variables}}`, and the import can create a new environment that holds them (as secret values).
+2. OpenAPI blocks (a whole spec, fenced code blocks or a bare `paths:` fragment) and curl commands are converted locally, with no AI.
+3. If **Smart import** is enabled in Settings → AI, **Extract the rest with AI** sends only the remaining text, in sections, after showing the sizes and caps. See [AI Features](AI-Features#import-from-documentation).
+
+Every request is validated against the Postman v2.1 schema; requests that fail are listed and not imported. You choose which requests to import and the collection name.
 
 ## Import — HAR
 
@@ -317,21 +372,24 @@ Response data is not imported.
 
 ## Export Formats
 
-Three formats are available from the Export modal:
+Four formats are available from the Export modal:
 
 | Format | Button label | File extension | Includes environments |
 |---|---|---|---|
 | **Postman JSON** | Postman JSON | `*.postman_collection.json` | Yes (`*.postman_environment.json`) |
 | **HAR** | HAR | `*.har` | No |
 | **HURL** | HURL | `*.hurl` | No |
+| **Docs** | Docs | `*.docs.html`, `*.docs.md`, `*.openapi.yaml/json` | No |
 
-Select the format using the three-button toggle at the top of the Export modal.
+Select the format using the four-button toggle at the top of the Export modal.
 
 ### Postman JSON
 
-Exports each selected collection as a **Postman Collection v2.1** JSON file. Includes the collection's auth settings, pre/post scripts, and collection-level variables.
+Exports each selected collection as a **Postman Collection v2.1** JSON file. Includes the collection's auth settings, pre/post scripts, collection-level variables, and any saved examples (see [Saved examples](API-Documentation#saved-examples)).
 
 When environments are selected, each is exported as a separate `*.postman_environment.json` file that can be imported directly into Postman, Insomnia, or another Apilix instance.
+
+**Response schemas.** Schema links and schemas travel in `apilix` extension fields that Postman ignores: `request.apilix.schemaLinks` on each request and a top-level `apilix.schemas`. The export writes the schemas linked from the collection's requests plus the schemas they reference by name with `$ref`; unused schemas are left out. On import, those schemas are merged into the workspace's schema library: a schema whose id already exists is skipped, and a schema whose name clashes with a different schema is renamed (with its `$ref`s rewritten). See [Response Schemas](Response-Schemas#postman-import-and-export).
 
 ### HAR
 
@@ -340,6 +398,10 @@ Exports each selected collection as an **HTTP Archive (HAR)** file. HAR files ca
 ### HURL
 
 Exports each selected collection as a **HURL** plain-text file. HURL is a simple, VCS-friendly format runnable with the `hurl` CLI tool.
+
+### API documentation
+
+The **Docs** format generates human-readable documentation (static HTML or Markdown) or an OpenAPI 3.0.3/3.1 spec for a single collection. Select exactly one collection, pick **Docs** and click **Configure…** (the button replaces **Export**) to open the documentation dialog, where you choose options, check the preview and click **Save…**. The folder picker described under [Exporting — Desktop](#exporting--desktop-electron) is not used for this format. Credentials are redacted by default. You can also right-click a collection or folder and choose **Export documentation…**, or run `apilix docs` from the CLI. See [API Documentation](API-Documentation) for all options.
 
 ---
 
@@ -390,6 +452,7 @@ The heading shows a running count: `Collections (3/10)`.
 | HAR | ✅ | ✅ | Browser DevTools → Apilix, proxy recordings |
 | HURL | ✅ | ✅ | Text-based CI/CD-friendly HTTP requests |
 | cURL | ✅ (single command) | — | Copy from browser DevTools → Apilix |
+| API documentation (HTML / Markdown / OpenAPI 3.0.3 or 3.1) | — (OpenAPI output can be re-imported) | ✅ (Docs format, context menu, `apilix docs`) | Share read-only API docs or feed gateways and SDK generators |
 | **Apilix Workspace Export** | ✅ (via Manage Workspaces) | ✅ (via Manage Workspaces) | Full workspace backup and transfer between Apilix instances |
 | **Apilix Sync Config Export** | ✅ (via Manage Workspaces) | ✅ (via Sync tab) | Move sync credentials to a new machine |
 
@@ -424,7 +487,7 @@ The heading shows a running count: `Collections (3/10)`.
 
 1. In Postman: **File → Export** → **Collection v2.1** → save the `.json` file.
 2. In Apilix: **Import → Upload File** → select the file.
-3. The collection appears in your sidebar immediately.
+3. The collection appears in your sidebar immediately. Saved example responses attached to requests are kept and show up as a **▸ N** toggle on the request in the collection tree.
 
 To also migrate environments:
 1. In Postman: **Environments** → export each environment as JSON.
@@ -432,9 +495,28 @@ To also migrate environments:
 
 ### Seed a collection from an OpenAPI spec
 
-1. **Import → OpenAPI** → paste your spec or enter the spec URL.
+**Basic import:**
+
+1. **Import → OpenAPI** → paste your spec or enter the spec URL and click **Import**.
 2. Apilix creates a collection with folders matching your API tags.
 3. Rename the collection and add environment variables for the base URL and auth tokens.
+
+**Import only specific endpoints:**
+
+1. **Import → OpenAPI → URL tab**.
+2. Check **Select requests before import**.
+3. Enter the spec URL and click **Fetch**.
+4. Uncheck or filter out the endpoints you do not need.
+5. Click **Import Previewed Requests**.
+
+**Make requests environment-aware (replace hardcoded hosts):**
+
+1. **Import → OpenAPI → URL tab**.
+2. Check **Rewrite hosts before import**.
+3. Enter the spec URL and click **Fetch**.
+4. Type `{{baseUrl}}` (or another variable token) in the replacement field next to the detected host.
+5. Click **Import Previewed Requests**.
+6. Create an environment with `baseUrl` set to the appropriate value for each target environment (dev, staging, production).
 
 ### Record browser traffic and export as HAR
 
@@ -443,7 +525,7 @@ To also migrate environments:
 3. Right-click any request → **Save all as HAR with content**.
 4. In Apilix: **Import → Upload File** → select the `.har` file.
 
-Alternatively, use [Browser Capture](Browser-Capture.md) to record directly into Apilix without leaving the app.
+Alternatively, use [Browser Capture](Browser-Capture) to record directly into Apilix without leaving the app.
 
 ### Convert a cURL snippet from the browser
 

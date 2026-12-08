@@ -1,3 +1,5 @@
+# Request History
+
 Every request you send in Apilix is automatically recorded in the **Request History** panel. The log captures the exact state of the request at send time — URL, method, headers, body, authentication, and scripts — so you can re-open and re-send any past request with a single click.
 
 ---
@@ -70,6 +72,8 @@ Each entry shows:
 - **Full URL** — displayed below the badges, word-wrapped (no truncation)
 - **Timestamp** — exact time in HH:MM:SS
 - **Error message** — shown in red below the timestamp if the request errored
+
+When **Settings → Requests → Mask secret variable values in console, logs, and history** is enabled (default), matching secret values are redacted in the URL display as `••••••••`.
 
 ---
 

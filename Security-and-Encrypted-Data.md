@@ -1,3 +1,5 @@
+# Security and Encrypted Data
+
 Apilix is designed to keep your credentials, tokens, and secrets safe at rest and in transit. This page covers every security layer in the application — from how sensitive environment variables are stored on disk to how TLS certificates are verified when making requests.
 
 ---

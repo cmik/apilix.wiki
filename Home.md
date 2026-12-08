@@ -30,10 +30,11 @@ Apilix is a lightweight, open-source API development and testing tool built for 
 | 🌍 | Environments & variable scopes | 🎭 | Built-in Mock Server with WebSocket support |
 | ✍️ | Pre-request & test scripts (`pm.*` compatible) | 🔄 | Sync via Git, S3, HTTP, or Team server |
 | 📥 | Import: Postman, OpenAPI, cURL, HAR, Hurl | 🌊 | Chrome CDP browser traffic capture |
-| 📤 | Export: Postman, cURL, Hurl, Code Snippets | 🔍 | Response search, JSONPath/JMESPath tester |
+| 📤 | Export: Postman, cURL, Hurl, Code Snippets, HTML/Markdown/OpenAPI docs | 🔍 | Response search, JSONPath/JMESPath tester |
 | 🕸️ | GraphQL with schema introspection | 🏷️ | Network timeline, TLS chain, redirect chain |
 | 🍪 | Cookie manager | 🕐 | Request History with snapshot re-open |
 | ⚡ | Keyboard shortcuts & dark/light theme | 🖥️ | Headless CLI runner — JSON & JUnit reporters, CSV data |
+| 📐 | Response schemas — infer, link per status, validate in Runner/CLI | | |
 
 ---
 
@@ -68,7 +69,7 @@ curl -fL -o Apilix.dmg "$DMG_URL"
 
 ### From Source (Web Mode)
 
-**Prerequisites:** Node.js v20.19.0+ and npm v9+
+**Prerequisites:** Node.js v22.12.0+ and npm v9+
 
 ```bash
 # 1. Clone the repository
@@ -119,7 +120,7 @@ The Apilix UI is divided into five main zones:
 
 | Zone | Description |
 |---|---|
-| **Activity Bar** (far left) | Switch between Collections, Environments, Request History, Globals, Variables, Runner, Mock Server, Browser Capture, and Database |
+| **Activity Bar** (far left) | Switch between Collections, Environments, Request History, Globals, Variables, Runner, Mock Server, Browser Capture, Database, and Schemas |
 | **Sidebar** | Collection tree — browse, create, and organize collections, folders, and requests |
 | **Tab Bar** | Open requests as tabs; each tab saves independently |
 | **Request Builder** | Main editor — URL bar, method picker, Params / Headers / Body / Auth / Scripts / Settings tabs |
@@ -146,6 +147,7 @@ The Apilix UI is divided into five main zones:
 
 ### Advanced Workflows
 - [Collection Runner](Collection-Runner) — Data-driven runs, pause/resume/stop, performance metrics, headless CLI
+- [Response Schemas](Response-Schemas) — JSON Schema library, inference from a response, per-status links, runner/CLI `--schema-mode`, `matchSchema()`
 - [Mock Server](Mock-Server) — Routes, dynamic responses, WebSocket support, traffic inspector
 - [Request History](Request-History) — Automatic per-workspace request log, day-grouped, snapshot re-open
 - [Sync & Collaboration](Sync-and-Collaboration) — Git, S3, HTTP, Team server sync; conflict resolution
@@ -153,11 +155,14 @@ The Apilix UI is divided into five main zones:
 ### Tools
 - [Browser Capture](Browser-Capture) — Chrome CDP integration, live traffic capture
 - [Import & Export](Import-and-Export) — Postman, OpenAPI, cURL, HAR, Hurl
+- [API Documentation](API-Documentation) — Export a collection or folder as HTML, Markdown or OpenAPI docs (app or `apilix docs` CLI), redaction of secrets, saved examples
 - [Code Generation](Code-Generation) — Request code snippets in multiple languages
 
 ### Reference
 - [Settings & Configuration](Settings-and-Configuration) — Theme, proxy, SSL, timeouts, CORS, and where database tools live
 - [Keyboard Shortcuts](Keyboard-Shortcuts) — Full shortcut reference table
+- [MCP Server](MCP-Server) — Let an external agent (Claude Code, ...) browse, run and document collections through `apilix mcp`; read-only by default, redaction, host allow-list, threat model
+- [AI Features](AI-Features) — Optional AI setup, providers (Anthropic, OpenAI-compatible, local), what is sent and masked, key storage
 - [Security & Encrypted Data](Security-and-Encrypted-Data) — OS keychain, secret variables, remote encryption, TLS, sandbox
 
 ---

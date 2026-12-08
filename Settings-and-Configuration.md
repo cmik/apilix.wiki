@@ -1,3 +1,5 @@
+# Settings and Configuration
+
 The **Settings** modal provides global configuration for Apilix. Changes take effect immediately and are persisted at the app level across workspaces.
 
 Open it by clicking the gear icon (⚙️) in the bottom-left corner of the Activity Bar, or via the keyboard shortcut **⌘,** / **Ctrl+,**.
@@ -47,6 +49,7 @@ Controls applied to every request Apilix sends through its local proxy server.
 | **Follow redirects** | On | When enabled, Apilix automatically follows HTTP 3xx redirects. Disable to inspect the raw redirect response. |
 | **SSL certificate verification** | Off | When enabled, the server validates the SSL certificate of the target host. Disable for self-signed certificates in development environments. |
 | **Mask secret variable values in console, logs, and history** | On | Redacts known secret values (from enabled secret rows in the active environment) in Console and Request History UI surfaces. |
+| **Schema validation time limit (ms)** | `2000` | Maximum time for one [response schema](Response-Schemas#validation-time-limit) check, from `100` to `10000`. Values outside the range are clamped. Stops a check that never finishes, for example a `pattern` regular expression that backtracks forever. |
 
 ---
 
@@ -158,6 +161,7 @@ Click **Check for update** to query the [GitHub Releases API](https://api.github
 | `followRedirects` | `boolean` | `true` | Requests tab; executor redirect behaviour |
 | `sslVerification` | `boolean` | `false` | Requests tab; executor TLS check |
 | `maskSecrets` | `boolean` | `true` | Requests tab; redacts known secret values in Console and Request History |
+| `schemaValidationTimeoutMs` | `number` (ms) | `2000` | Requests tab; time limit for one response schema validation (100 to 10000, clamped) |
 | `proxyEnabled` | `boolean` | `false` | Proxy tab; whether proxy settings are applied |
 | `httpProxy` | `string` | `''` | Proxy tab; proxy URL for HTTP targets |
 | `httpsProxy` | `string` | `''` | Proxy tab; proxy URL for HTTPS targets |
@@ -172,3 +176,16 @@ Click **Check for update** to query the [GitHub Releases API](https://api.github
 All settings are stored in the active workspace and persist across sessions.
 
 > Database connection entries are tracked separately from `settings` in workspace data (`databases`), and are managed in the **Database** panel.
+
+## Network access
+
+The API server only listens on this computer (`127.0.0.1` and `::1`) and only answers to the names `localhost`, `127.0.0.1` and `[::1]`.
+
+To run it behind a reverse proxy or reach it from another machine, set before starting it:
+
+| Variable | Effect |
+|---|---|
+| `APILIX_ALLOWED_HOSTS` | Extra names the server answers to, comma separated (for example the public name of your reverse proxy) |
+| `APILIX_HOST` | Address to listen on instead of the loopback ones (for example `0.0.0.0`) |
+
+The server has no authentication: open it only on a network you trust.

@@ -1,3 +1,5 @@
+# Code Generation
+
 The **Code Generation** modal converts any request currently open in the Request Builder into a ready-to-run snippet in nine languages and formats. Copy the snippet directly into your project or CI pipeline — no manual translation required.
 
 ---
@@ -20,6 +22,7 @@ The **Code Generation** modal converts any request currently open in the Request
     - [Ruby (Net::HTTP)](#ruby-nethttp)
     - [C# (HttpClient)](#c-httpclient)
     - [HURL](#hurl)
+  - [Snippets in API Documentation](#snippets-in-api-documentation)
   - [Auth Handling per Language](#auth-handling-per-language)
   - [Body Modes per Language](#body-modes-per-language)
   - [Copying the Snippet](#copying-the-snippet)
@@ -82,6 +85,8 @@ Each snippet is generated from five aspects of the current request:
 | **Auth** | Bearer, Basic, or API Key — added as a header before custom headers |
 
 Disabled headers and disabled body fields are excluded from all generated snippets.
+
+> **Variable resolution:** `{{variable}}` placeholders in the URL, headers, body, and auth fields are resolved against the active environment, collection variables, and globals before the snippet is generated. The emitted snippet contains the resolved values — not the placeholder tokens — so it runs immediately without modification.
 
 ---
 
@@ -307,6 +312,12 @@ HTTP *
 - Headers follow the method/URL line with no separator.
 - Body follows a blank line.
 - `HTTP *` is a wildcard status assertion accepted by the `hurl` CLI.
+
+---
+
+## Snippets in API Documentation
+
+The same nine languages are available as optional code snippets when you export [API documentation](API-Documentation) as HTML or Markdown (tick them under **Code snippets** in the export dialog). Unlike the modal above, documentation snippets are built from the documented request after redaction, so credentials appear as `<redacted>` unless **Include credentials** is on, and `{{variable}}` references are kept unless **Resolve** is selected. The `apilix docs` CLI supports only the `curl` snippet.
 
 ---
 

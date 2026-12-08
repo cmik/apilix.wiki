@@ -1,3 +1,5 @@
+# Sync & Collaboration
+
 Apilix workspaces can be synced to a remote provider so that your collections, environments, and settings are available on multiple machines and can be shared with teammates. This page covers all four sync providers, conflict resolution, and team server administration.
 
 > **S3 provider requires Electron (desktop app):** The S3 / S3-compatible provider generates presigned URLs via the Electron main process, so it only works in the desktop app. All other providers — Git, HTTP Endpoint, and Team Server — work in both desktop and web mode. In web mode, credentials are stored in plaintext `localStorage` — use desktop mode for production.
@@ -169,7 +171,7 @@ The merge modal uses three data sources:
 
 The modal is divided into three columns:
 
-- **Left** — Conflict navigator, grouped by domain (Requests, Collections, Environments, Global Variables, Mock Routes). An "unresolved" badge shows how many conflicts remain.
+- **Left** — Conflict navigator, grouped by domain (Requests, Collections, Environments, Global Variables, Mock Routes, Response Schemas). An "unresolved" badge shows how many conflicts remain.
 - **Centre** — Side-by-side comparison of the local value vs the remote value for the selected conflict, with the base value shown as a hint below.
 - **Right** — Merged preview — the current resolved value. Editable in free-form mode.
 
@@ -610,6 +612,8 @@ On every **Pull ↓**, Apilix detects the encrypted envelope (a JSON object with
 | Requests, headers, body, scripts | Workspace metadata on the remote (object key / path) |
 | Mock routes, cookie jar | |
 
+**Secret variable note:** Secret flags for Environment and Global variables protect local-at-rest storage in Electron. During sync, values are only protected on the remote when **Encrypt remote data** is enabled.
+
 ---
 
 ## Sharing Sync Configuration
@@ -826,6 +830,19 @@ Merged as flat key→value maps with the same rule as environment values above.
 #### Mock Routes
 
 Merged by route `id`, with `delete-vs-edit` logic equivalent to requests. Route content conflicts are raised as `field-overlap` at the route level (no sub-field merge for routes).
+
+#### Response Schemas
+
+Merged by schema `id`. Only the name, description, and JSON Schema count as changes (version, timestamps, and history do not):
+
+| Scenario | Result |
+|---|---|
+| Changed only by one side | Take that side (auto) |
+| Changed by both, identical content | Take local (auto) |
+| Changed by both, different content | `field-overlap` conflict on the schema name; local is kept until you resolve it |
+| Deleted by one side, edited by the other | `delete-vs-edit` conflict |
+
+Names stay unique (case-insensitive) after a merge: later duplicates get a "(2)", "(3)" suffix. A remote workspace without a schema list (saved by an older version) counts as "no change", not as "all schemas deleted". See [Response Schemas](Response-Schemas#sync-conflicts).
 
 #### Fields Outside the Merge Pipeline
 

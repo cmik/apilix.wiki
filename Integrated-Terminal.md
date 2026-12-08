@@ -1,3 +1,5 @@
+# Integrated Terminal
+
 The **Integrated Terminal** embeds a command-line shell directly inside Apilix, so you can run scripts, start local services, or inspect files without leaving the application. It lives in the bottom panel alongside the Console — click the **Terminal** tab to switch modes.
 
 > **Availability:** The Integrated Terminal is only available in the **desktop (Electron) app**. In browser/web mode the Terminal tab is shown but grayed out with an explanatory message.

@@ -1,3 +1,5 @@
+# Workspaces
+
 A **workspace** is the top-level isolation unit in Apilix. Everything you see in the UI — collections, environments, variables, cookies, and mock server routes — belongs to the active workspace. Switching workspaces replaces the entire UI context instantly.
 
 This page covers creating and managing workspaces, exporting and importing workspace data, the automatic snapshot history, and all four sync providers (Git, S3, HTTP Endpoint, Team Server), including conflict resolution.

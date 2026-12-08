@@ -1,3 +1,5 @@
+# Authentication
+
 Apilix supports multiple authentication schemes that can be configured at the request, folder, or collection level. Setting auth on a collection and using **Inherit** on individual requests means you only update credentials in one place.
 
 ---

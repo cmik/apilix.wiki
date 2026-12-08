@@ -1,3 +1,5 @@
+# Scripting
+
 Apilix has a built-in JavaScript scripting engine that lets you automate work before and after every HTTP request. Scripts run inside a sandboxed environment with full access to response data, variable stores, and a rich assertion API.
 
 ---
@@ -12,6 +14,7 @@ Apilix has a built-in JavaScript scripting engine that lets you automate work be
   - [Pre-request Scripts](#pre-request-scripts)
   - [Test Scripts](#test-scripts)
   - [Response Object](#response-object)
+  - [Request Object in Tests](#request-object-in-tests)
   - [XML Response Parsing](#xml-response-parsing)
   - [Assertion Chains — `apx.expect()`](#assertion-chains--apxexpect)
     - [Chainable Words (no-op)](#chainable-words-no-op)
@@ -204,6 +207,14 @@ Key rules:
 - Multiple `apx.test()` blocks are **independent** — a failure in one does not stop the others.
 - Scripts support **top-level `async/await`**.
 
+### Suggest tests from a response
+
+After a request completes, the **Suggest tests** button in the response toolbar (the checkbox icon) proposes assertions inferred from that response. It works offline and uses no AI: the same response always gives the same suggestions.
+
+- **What it suggests**: the status code, the `Content-Type`, the type of each field of the JSON body (objects up to 3 levels deep; for arrays, the first item), well-known formats (UUID, ISO date, email, URL), stable enum-like fields such as `status` or `type`, and variables worth saving (`id`, `*_id`, tokens).
+- **Volatile values are never asserted**: ids, timestamps and tokens only get a type/format check, and are labelled *may change*. Response time is offered with a generous budget but is unchecked by default, as are captures.
+- **Nothing is written until you click Add.** The chosen tests are appended to the request's Tests tab, and a test that is already there (same code, or a test with the same name) is not added again.
+
 ---
 
 ## Response Object
@@ -226,6 +237,34 @@ const json = apx.response.json();
 const ct   = apx.response.headers.get('content-type');
 console.log(`${apx.response.code} in ${apx.response.responseTime}ms — ${ct}`);
 ```
+
+---
+
+## Request Object in Tests
+
+In **test scripts** (not pre-request scripts), `apx.request` describes the request **as it was sent**: variables such as `{{token}}` are already resolved, and the values are read-only copies.
+
+| Property / Method | Type | Description |
+|---|---|---|
+| `apx.request.url` | `string` | URL sent |
+| `apx.request.method` | `string` | HTTP method |
+| `apx.request.body` | `string` | Body as sent; `""` when there is no body, or when it is a file or multipart form |
+| `apx.request.json()` | `any` | Body parsed as JSON; `null` when empty or not valid JSON (does not throw) |
+| `apx.request.headers.get(name)` | `string \| undefined` | Header as sent (case-insensitive name) |
+| `apx.request.headers.has(name)` | `boolean` | Whether the header was sent |
+| `apx.request.headers.toObject()` | `object` | Copy of all headers sent |
+
+```js
+const sent = apx.request.json();
+apx.test('echoes the name we sent', () => {
+  apx.expect(apx.response.json().name).to.equal(sent.name);
+});
+```
+
+Notes:
+- If the server redirects (301/302/303) and the request becomes a `GET`, `apx.request` still shows the **original** request.
+- Headers include what Apilix added itself (authentication, cookies), so `Authorization` is visible to test scripts.
+- In pre-request scripts `apx.request.body` is `""`, and `url`, `method` and the header readers have no value: the request does not exist yet at that point.
 
 ---
 
@@ -431,6 +470,25 @@ apx.test("Response matches schema", () => {
 
 The first schema violation is reported in the failure message with the instance path, e.g.:  
 `Expected value to match schema: /email must match format "email"`
+
+Instead of an inline object you can pass the **name** of a schema from the workspace [schema library](Response-Schemas), and negate the check with `.not`:
+
+```js
+apx.test("Body matches the User schema", () => {
+  apx.expect(apx.response.json()).to.matchSchema("User");
+});
+
+apx.test("Error body is not a User", () => {
+  apx.expect(apx.response.json()).to.not.matchSchema("User");
+});
+```
+
+- Named schemas can `$ref` each other by name (`{ "$ref": "Address" }`). Names are case-sensitive.
+- An unknown name throws `matchSchema: unknown schema "Name". Available schemas: ...` (inside `apx.test()` this fails the test).
+- A schema that cannot be compiled, or a validation that exceeds the [validation time limit](Response-Schemas#validation-time-limit), throws an error starting with `matchSchema:`.
+- Named schemas are not available to requests run with `apx.executeRequest()`; inline schema objects still work there.
+
+See [Response Schemas](Response-Schemas) for linking schemas to requests so the Runner and CLI check responses without a script.
 
 ### Custom Predicate
 
@@ -764,6 +822,11 @@ if (!token) throw new Error('accessToken is not set');
 apx.request.headers.upsert({ key: 'Authorization', value: `Bearer ${token}` });
 ```
 
+How it behaves:
+- The header is added to the request when it is sent. If the request already has a header with that name (the name is matched without regard to case), including one produced by the request's **Auth** tab or a cookie, the script's value **replaces** it.
+- Calling it twice for the same header keeps the last value. The value is sent as text; calls without a `key` are ignored.
+- It only works in **pre-request** scripts. The value is not resolved for `{{variables}}`: pass the final text.
+
 ---
 
 ## Console Output
@@ -1074,5 +1137,6 @@ See [MongoDB Requests](MongoDB-Requests#scripting-for-mongodb-requests) for the 
 - [Variables & Environments](Variables-and-Environments) — variable stores and scope hierarchy
 - [Authentication](Authentication) — `apx.sendRequest()` for scripted token flows
 - [Collection Runner](Collection-Runner) — `apx.execution.setNextRequest()` and CSV iteration data
+- [Response Schemas](Response-Schemas) — schema library, per-status links, and `matchSchema("Name")`
 - [Collections & Requests](Collections-and-Requests) — where scripts are attached (collection, folder, request)
 - [MongoDB Requests](MongoDB-Requests#scripting-for-mongodb-requests) — scripting patterns for MongoDB operations
