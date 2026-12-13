@@ -64,13 +64,28 @@ The default folder is `~/Library/Application Support/Apilix` (macOS), `%APPDATA%
 
 ### More tools (databases, mocks, history, collections)
 
-- `update_collection` (requests:write): name and description (documentation) of a collection.
+- `update_collection` (requests:write): name, description (documentation), authentication and scripts of a collection.
+- `upsert_folder` also takes authentication and scripts. Setting them on a collection or folder always needs approval, and the app shows how many requests are below. Agent runs execute these scripts and apply the inherited authentication, as the app does: a request without its own sends the nearest folder's or the collection's. When the agent creates or re-addresses such a request, the approval window says so. Keep `--allow-host` narrow, since that is where credentials can be sent.
+- Request bodies: `raw`, `urlencoded`, `formdata` (text fields only), `graphql` (`query`, `variables`) and `file` (`base64` content up to 1 MB, never a local path). Authentication: `bearer`, `basic`, `apikey` and `oauth2` (client credentials: `tokenUrl`, `clientId`, `scopes`, and a `clientSecret` that must be a `{{variable}}` the operator defines). The token address needs approval like any authentication change and is held to `--allow-host` when the request runs.
+- `upsert_requests` (requests:write): up to 25 requests of one collection in one change and one approval window; one invalid entry and nothing is written.
+- With `--app`, requests run by the agent (`run_request`, `run_collection`) also appear in the **Console**, marked **agent**: method, address, status, time, the tests and what the scripts print with `console.log`. They are masked like what the agent gets back (a line that contains a secret is withheld whole), and **no header and no body is kept**. Only runs of the open workspace are shown, and they are not written to the journal. Without `--app` nothing is shown, since the server is another process with no link to the app.
+- With `--app`, the **Agent** tab of the bottom panel (next to Console and Terminal, with a **New window** button) shows what the agent did: changes (applied or refused), reads and runs, with filters by workspace, tool and result. A run keeps the method, host, status, time and test counts, never the URL, headers or bodies. A `run_request` also appears in the request history, marked `agent`. The last 500 entries are kept; the files mode still journals changes only, in `.apilix-journal/`.
 - `move_item` and `copy_item` (requests:write) also work between two collections of the same workspace (`toCollection`). A move needs approval only when what the item inherits changes (authentication, scripts, collection variables); collection variables do not follow. A copy is new content and needs approval.
 - `list_databases` (databases:read), `upsert_database`, `delete_database` (databases:write): MySQL, PostgreSQL and MongoDB connections. **No credential is ever read or written**: a password is only a `{{variable}}` reference (a MongoDB URI may carry `user:{{variable}}@host`); a stored password shows as "(set, hidden)". A connection change always counts as sensitive. Running queries is not available (`databases:execute` opens nothing).
-- `list_mocks` (mocks:read), `upsert_mock_collection`, `upsert_mock_route`, `delete_mock` (mocks:write): definitions only, a route script is a sensitive change. Starting the mock server is not available (`mocks:execute` opens nothing).
+- `list_mocks` (mocks:read), `upsert_mock_collection`, `upsert_mock_route`, `delete_mock` (mocks:write): definitions only, a route script is a sensitive change. 
+- `run_database_query` (databases:execute, `--app` only): one read-only SQL query on a connection of the open workspace (PostgreSQL, MySQL or SQLite; other engines are refused). The database itself is asked to refuse writes: a read-only transaction (PostgreSQL, MySQL), the file opened read-only (SQLite), one statement per call. Rows are capped (100 by default, 1000 at most), so are the time and the size of the answer. The first query on a connection opens an approval window showing the SQL and where the connection points; accepting covers the next queries on it until the app is closed, or until the connection is edited. Credentials come from the app and are never shown to the agent. **Keep the connection's database account read-only**: a function with side effects, or an account allowed to write, is not stopped by a read-only transaction. Rows are real data and may hold personal information: only credential-looking columns and known secrets are masked.
+- `start_mock_server`, `stop_mock_server` (mocks:execute, `--app` only): start or restart the mock server of the app for the open workspace, then stop it. It listens on `127.0.0.1` only (never the network), on a port from 1024 up. Routes are read when it starts, so restart it after changing them. Route scripts run in it; they were approved when written.
 - `list_history` (history:read, `--app` only): the latest requests sent from the open workspace, without headers, bodies or credentials. Requests run by the agent (`run_request`, `run_collection`) are sent by the MCP server, not by the app, so they are **not** in this history; use `get_last_results` for them.
 - `list_collections`, `list_requests`, `get_request`, `export_docs`, `run_request`, `run_collection` take an optional `workspace`; an id that belongs to another workspace is refused.
 - Every change in files mode is journaled in `<folder>/.apilix-journal/mcp-journal.jsonl` (when, tool, target, names, `basis`; no values); in `--app` mode the app keeps `mcp-journal.json` in its data folder.
+
+### Active environment, examples and response schemas
+
+- `set_active_environment` (environments:write): which environment the user's next requests use. Always needs approval. `list_workspaces` gives `activeEnvironment`.
+- `list_examples` (requests:read), `add_example` (requests:write), `delete_example` (requests:delete): the saved response examples of a request. Credential headers and keys are masked when read.
+- `list_schemas` (requests:read), `upsert_schema`, `set_request_schemas` (requests:write): the response schema library and the checks of a request. Changing an existing schema, or changing or removing an existing check, needs approval; adding one does not. There is no tool to delete a schema.
+
+Runs started by the agent (`--app` and `--workspace`) check responses against the library of the workspace. `schemaMode` on `run_request` / `run_collection` sets the strictness: `warn` (default) reports a mismatch without failing the test, `strict` fails it, `off` skips the check.
 
 ### Workspaces created by the agent
 
@@ -145,7 +160,7 @@ With `--workspace <folder>` and the matching rights, an agent can create and man
 | `rename_workspace` | `workspaces:write` | rename the file (never replaces one) |
 | `duplicate_workspace` | `workspaces:read` + `workspaces:create` | copy to a new file |
 | `delete_workspace` | `workspaces:delete` | delete the file (a backup is kept) |
-| `create_collection`, `upsert_folder`, `upsert_request`, `update_collection`, `move_item`, `copy_item` | `requests:write` | edit the collection tree |
+| `create_collection`, `upsert_folder`, `upsert_request`, `upsert_requests`, `update_collection`, `move_item`, `copy_item` | `requests:write` | edit the collection tree |
 | `delete_collection`, `delete_item` | `requests:delete` | remove |
 | `set_collection_variables`, `upsert_environment`, `set_globals` | `environments:write` | variables, environments, globals |
 | `delete_environment` | `environments:delete` | remove (refused if it holds secret variables) |
@@ -204,7 +219,6 @@ What the agent may do is a set of **rights per feature**, chosen by you when the
 | `runner` | read, execute | `read`: `get_last_results`. `execute`: `run_request`, `run_collection` (needs hosts) |
 | `docs` | read | `export_docs` (also needs `requests:read`) |
 | `workspaces` | read, create, write, delete | the workspace tools below |
-| `databases`, `mocks`, `history` | see the [plan](https://github.com/cmik/apilix/blob/v1.0.0-beta.33/docs/plans/mcp-authoring-plan.md) | accepted in a policy, no tool uses them yet (a warning says so) |
 
 **Default** (no flag): read on `requests`, `environments`, `docs` and `runner` (run results). Nothing else. The older flags are shortcuts: `--allow-host` / `--allow-any-host` = `execute` on the runner, `--allow-write` = `write` on requests, `--no-run` = no execution.
 
@@ -241,6 +255,19 @@ For anything that **denies** or that differs per workspace, use a policy file (`
 - Refused at start (exit 2): `write` without `read`; `requests:write` together with `execute` in the same scope (unless `--unsafe-allow-write-and-run`); `execute` without hosts; any `write`, `delete` or `create` with `--app-data`; unknown features, rights or keys. Rights that no tool implements yet, and `environments:write` with `execute`, are warnings.
 - The effective rights are printed on stderr at start (`rights (flags) global: ...`).
 - `approval` decides what happens to changes of scripts, URLs, authentication and variables (see [Workspaces and content](#workspaces-and-content-files-mode)); `created` is accepted and reserved for the desktop app channel.
+
+### Rights managed in the app (`--app`)
+
+With `--app` the rights can be set in the app instead of on the command line: **Settings > Agent > Rights > "Manage the rights of the MCP server here"**. It is off by default.
+
+- **When it is on, the app is the only source of rights.** The `--allow*`, `--policy` and `--read-only` options of the server are ignored, including for rights they never granted: the grid can give more than the command line did.
+- **The grid starts from what the server runs with**, so turning it on changes nothing until you edit it. Each feature has its own rights (read, create, write, delete, execute), for all workspaces or for one workspace ("Own rights for this workspace").
+- **Hosts:** running requests needs the hosts they may reach (`example.com`, `*.example.com`, `host:port`), or "Any host" (warned). A request to another host is blocked.
+- **Applies from the next call.** The server reads the rights again before each call and tells the client when its tool list changed, so there is no restart. A right you remove is refused at the next call.
+- **Same rules as the command line:** write without read, requests:write together with running requests or database queries, and running without hosts are refused. The app does not save such a grid, and if one reaches the server anyway **nothing is granted** until it is fixed. The same happens if the rights cannot be read.
+- Turning the setting off, or "Revoke all agent access", gives the command-line rights back.
+- Approvals (scripts, URLs, authentication, variables, deletions, the first database query) stay separate settings of the same tab.
+- Rights are stored with the app's settings (in its data folder), out of reach of the agent's tools. Someone who can edit that folder can edit them, as they could edit the server's command line.
 
 ## Flags
 
@@ -321,9 +348,9 @@ Apilix does not explore an API by itself. An agent can, with its own tools (HTTP
    ```bash
    claude mcp add apilix-write -- apilix mcp --workspace /absolute/path/to/api --no-run --allow-write
    ```
-   (or use [`packages/mcp/examples/mcp.write-only.json`](https://github.com/cmik/apilix/blob/v1.0.0-beta.33/packages/mcp/examples/mcp.write-only.json)). Ask, for example: *"Read https://api.example.com/openapi.json, build a Postman collection grouped by tag with {{baseUrl}} and {{token}} variables, and save it with import_collection as api/example.postman_collection.json."*
+   (or use [`packages/mcp/examples/mcp.write-only.json`](https://github.com/cmik/apilix/blob/v1.0.0-beta.34/packages/mcp/examples/mcp.write-only.json)). Ask, for example: *"Read https://api.example.com/openapi.json, build a Postman collection grouped by tag with {{baseUrl}} and {{token}} variables, and save it with import_collection as api/example.postman_collection.json."*
 2. **Review**: open the file (or the folder in the desktop app) and read it, **including the scripts**. A collection written by an agent is untrusted code until you have read it.
-3. **Verify session**: restart with the run tools, limited to the API host, and without write ([`mcp.verify.json`](https://github.com/cmik/apilix/blob/v1.0.0-beta.33/packages/mcp/examples/mcp.verify.json)).
+3. **Verify session**: restart with the run tools, limited to the API host, and without write ([`mcp.verify.json`](https://github.com/cmik/apilix/blob/v1.0.0-beta.34/packages/mcp/examples/mcp.verify.json)).
    ```bash
    claude mcp remove apilix-write
    claude mcp add apilix-verify -- apilix mcp --workspace /absolute/path/to/api --allow-host api.example.com

@@ -17,12 +17,19 @@ The Collection Runner executes multiple requests from a collection in sequence, 
     - [CLI Examples](#cli-examples)
     - [Standalone Binary Examples](#standalone-binary-examples)
     - [CLI Flags Reference](#cli-flags-reference)
+    - [Re-run Failed Requests from the CLI](#re-run-failed-requests-from-the-cli)
+    - [Performance Budgets from the CLI](#performance-budgets-from-the-cli)
+    - [Run Presets from the CLI](#run-presets-from-the-cli)
+    - [Run by Tags from the CLI](#run-by-tags-from-the-cli)
+    - [Compare Two Runs from the CLI](#compare-two-runs-from-the-cli)
     - [TLS and Certificates](#tls-and-certificates)
     - [Exit Codes](#exit-codes)
   - [Opening the Runner](#opening-the-runner)
   - [Selecting Requests](#selecting-requests)
+    - [Selecting by Tag](#selecting-by-tag)
     - [Reordering Requests](#reordering-requests)
   - [Configuring the Run](#configuring-the-run)
+    - [Run Presets](#run-presets)
     - [Iterations](#iterations)
     - [Delay](#delay)
     - [Retry on Failure](#retry-on-failure)
@@ -54,6 +61,9 @@ The Collection Runner executes multiple requests from a collection in sequence, 
     - [Saving a Run Manually](#saving-a-run-manually)
     - [Browsing Runs in the Sidebar](#browsing-runs-in-the-sidebar)
     - [Loading a Past Run](#loading-a-past-run)
+    - [Re-running Only the Failed Requests](#re-running-only-the-failed-requests)
+    - [Comparing Two Runs](#comparing-two-runs)
+    - [Performance Budgets in the Runner](#performance-budgets-in-the-runner)
     - [Persistence and Limits](#persistence-and-limits)
   - [Common Patterns](#common-patterns)
     - [Pattern 1 — Login Once, Use Token Everywhere](#pattern-1--login-once-use-token-everywhere)
@@ -86,6 +96,8 @@ Key capabilities:
 
 ## Run Collections from the CLI
 
+> A request with no authentication of its own (or set to inherit) uses its folder's, or the collection's, as in the app. A folder set to no authentication stops this. Earlier versions of the CLI sent such requests without credentials.
+
 The same runner engine is also available from the command line for CI jobs, scheduled checks, and headless local validation. Use the CLI when you want Apilix to execute a collection, apply environments and data files, and emit machine-readable JSON or JUnit reports without opening the UI.
 
 Preferred syntax uses a positional collection file path (`apilix run ./collection.json`). For backward compatibility with older scripts, `--collection ./collection.json` is still supported.
@@ -105,7 +117,7 @@ The same binary can turn a collection file into API documentation (HTML, Markdow
 1. Open a terminal in your Apilix project checkout.
 2. Run the CLI with the `run` command and pass a collection file.
 3. Optionally add `-e/--environment`, `--globals`, `--collection-vars`, `--csv`, or `--data`.
-4. Choose a reporter: `table`, `json`, `junit`, or `both`.
+4. Choose a reporter: `table`, `json`, `junit`, `html`, or `all`.
 5. Write the report to terminal, standard output, a single file, or an output directory.
 
 Basic example:
@@ -135,13 +147,174 @@ By default, the CLI writes a terminal summary table and prints a short completio
 | `junit` | JUnit XML with request, test, child-request, and run-error cases | CI systems that ingest test reports |
 | `both` | Writes both formats together | Pipelines that want machine-readable artifacts plus test dashboards |
 
+### Coverage of an OpenAPI specification
+
+`apilix coverage <collection> --spec <openapi.json|yaml>` tells which operations of an OpenAPI 3.x or Swagger 2.0 specification (JSON or YAML) the collection exercises:
+
+- the **operations that no request covers**, with their tags (deprecated ones are marked);
+- for the covered operations, the **documented responses that no test checks**;
+- the **requests that match no operation** (a typo, a removed endpoint, a path the specification does not describe);
+- with `--report run.json` (the JSON report of a run), the **statuses really returned**, and the ones the specification **does not document**.
+
+A request covers an operation when the method is the same and its path fits the path template. The host, `{{baseUrl}}` and the base path of the specification (`servers`, `basePath`) are ignored; `{{variables}}`, `:params` and literal values fit a `{parameter}`; `/users/me` wins over `/users/{id}`. A response counts as tested when a test script of a matching request mentions its status code (a heuristic: it does not read the assertion), when a saved example has that code, or when the run returned it. `2XX`-style keys match the whole range, and `default` documents any status.
+
+Options: `--min-coverage <pct>` (exit code `1` below it, `0` otherwise: without it the command only reports), `--ignore-deprecated`, `--format text|json|html`, `--out <file>`.
+
+`--format html` writes a self-contained page to share or keep as a CI artifact: the percentage (red, amber or green, or against `--min-coverage` when given), one row per operation with its documented responses (green when tested, amber when never tested), filters (all, not covered, responses untested, fully covered) that work without any script, the requests that match no operation and the statuses the specification does not document. Like the run report, it has no script and no external resource, and credentials in URLs and request names are masked.
+
+```bash
+apilix coverage ./collection.json --spec ./openapi.yaml --report ./run.json --min-coverage 80
+```
+
+In the app, **right-click a collection → OpenAPI coverage and contract…** opens a window with three tabs on the same specification (choose a file or paste it). Everything it computes stays in the window.
+
+- **Coverage** does the same as `apilix coverage`: the coverage, the operations that are missing, the documented responses that are not tested, and the requests that match no operation. If the collection has a recent or saved run, its statuses are used too (a checkbox turns that off). **Create the request** on a missing operation adds the request the specification describes at the root of the collection; move it where it belongs.
+- **Conformance** does the same as `apilix conformance` on the last run of the collection: **Check the last run** validates the response bodies against the schemas of the specification and lists the ones that do not match (`/user/id: must be integer`, never the value itself), with **Open the request** to jump to it. The check runs on the local server, with the same time limit as the Schema tab, on at most 500 responses.
+- **Changes** does the same as `apilix spec-diff`, between the loaded specification and the version it replaced (or another one you choose or paste; **Swap** reverses the direction). Breaking changes come first, and each change that concerns an operation lists **the requests of your collection that call it** ("used by: Delete user"). **Copy as Markdown** puts the comparison on the clipboard for a release note or a pull request, and **Create the request** adds a request for each new operation that has none.
+
+**The specification is remembered for the collection**, together with the version it replaced, so you do not load it again. It is kept in this browser or app profile only: it is never part of the collection, an export, a snapshot or the sync (a specification can name internal hosts). A specification over 1.5 MB is used but not kept. **Forget** removes it, and the ones of deleted collections are dropped.
+
+### Do the responses match the specification?
+
+`apilix conformance <run.json> --spec <openapi>` checks the response **bodies** of a run (`apilix run --reporter json`) against the schemas the specification documents for them: each result is paired with its operation, the schema of the status is picked (exact code, then `2XX`, then `default`; the response's `Content-Type` chooses the media type, else the JSON one) and the body is validated.
+
+```bash
+apilix run ./collection.json --reporter json --out run.json
+apilix conformance run.json --spec ./openapi.yaml --fail-on-violation
+```
+
+The output lists the responses that do not match, with the path in the body and what is wrong (`/user/id: must be integer`, `missing required property "name"`). Messages never contain a value from the response. What was not checked is counted with its reason: status or schema not documented, empty body, a media type other than JSON, no operation matching the request.
+
+Notes: `nullable` / `x-nullable`, OpenAPI 3.0 exclusive bounds and `$ref` to the schemas of the same document (recursive ones too) are handled; other references accept any value and are counted. Validation uses the same guard as the Schema tab (time limit, patterns prone to backtracking are refused), and a very large schema is skipped rather than expanded.
+
+Options: `--fail-on-violation` (exit code `1` when a response does not match; without it the command only reports), `--format text|json`, `--out <file>`. Exit code `2` for an unreadable file.
+
+### Comparing two versions of a specification
+
+`apilix spec-diff <old> <new>` compares two OpenAPI 3.x / Swagger 2.0 files (JSON or YAML, the two may differ) and lists what would break a client:
+
+```bash
+apilix spec-diff ./openapi-v1.yaml ./openapi-v2.yaml --fail-on breaking
+```
+
+- **Breaking:** an operation removed, a success (`2xx`) response removed, a new required parameter, a parameter that became required, a new required property or a request body that became required, a changed type, an enum value no longer accepted (request) or a new one a client may not expect (response), a property removed from or made optional in a response, a tightened `minLength` / `maximum` / ..., authentication added, a media type removed.
+- **Warning:** a parameter or request property removed (clients may still send it), a deprecation, a changed format, pattern or security scheme, `oneOf` / `anyOf` alternatives that changed, a different server or `basePath`.
+- **Other:** operations, optional parameters, properties and responses that were added, and relaxed rules.
+
+`{id}` and `{userId}` are the same path, so renaming a path parameter is not a removal. References (`$ref`) inside the document are followed and `allOf` is merged; external references are not fetched.
+
+Options: `--fail-on breaking|warning` (exit code `1` when a change of that level is found; without it the command only reports), `--format text|json`, `--out <file>`. Exit code `2` for an unreadable or unrecognised file.
+
+### Monitoring: scheduled runs and alerts
+
+`apilix monitor <config.json|yaml>` runs collections on a schedule, keeps every JSON report, and sends a **webhook alert** when a target starts failing and another when it is back. Nothing is sent while it keeps failing (unless you ask for a reminder), so a broken API does not flood a channel.
+
+```yaml
+# monitor.yaml
+outDir: monitor-reports        # reports and monitor-state.json (default: monitor-reports next to this file)
+keepReports: 20                # per target
+alerts:
+  alertAfter: 2                # failures in a row before the first alert (default 1)
+  onRecovery: true             # default
+  repeatEvery: 6h              # optional reminder while it keeps failing
+  webhooks:
+    - urlEnv: SLACK_WEBHOOK    # a webhook URL is a secret: read it from an environment variable
+      format: slack            # generic (default) | slack | teams
+targets:
+  - name: smoke                # letters, digits, . _ - (it names a folder)
+    collection: ./collection.json
+    environment: ./prod.json
+    preset: smoke              # a preset stored in the collection; or tags: [smoke]
+    every: 15m                 # 10s to 7d
+    alerts:                    # optional: rules of this target only, they replace the common ones above
+      alertAfter: 3
+      webhooks:
+        - urlEnv: SMOKE_WEBHOOK
+```
+
+- `apilix monitor monitor.yaml` keeps running (Ctrl+C stops it); `--once` runs every target once and exits with code `1` when one fails, which suits cron or a CI schedule. `--out-dir` overrides `outDir`.
+- A target is **pass** (exit code 0), **fail** (failed tests or errors, or a budget exceeded) or **error** (the run could not be done: unreadable collection, bad preset). A fail that turns into an error is the same incident.
+- An alert whose webhook could not be reached is sent again at the next run, to that webhook only. The webhook URL is never printed.
+- What is sent: the target, the number of failed requests, and for up to 10 of them the method, the URL **without its query string**, the status and the names of the failed tests. Credentials found in messages are masked. Webhook URLs must be `https` (`http` only for localhost), and redirects are refused.
+- Email (SMTP) alerts are not part of this command yet. For schedules inside the app, see the next section.
+
+#### Schedules tab (in the app)
+
+The **Schedules** tab runs a collection of the workspace on an interval, with the same alert rules as `apilix monitor` (one alert when it starts failing, one when it recovers, and only the webhooks that missed an alert are tried again).
+
+- **New schedule**: a name, the collection, optionally one of its run presets (which requests, iterations, retries, budgets) and an environment, the interval (`10s` to `7d`), and the alerts: after how many failed runs, a reminder interval, a recovery message, and up to 5 webhooks (generic, Slack or Teams).
+- Each schedule shows its state (pass, fail, error, running), the next and last run, since when it fails, and a history of its last 20 runs with the failed requests. **Run now** runs it immediately without moving the next scheduled run; **Pause** stops the timer.
+- **Only the active workspace runs.** Each workspace has its own schedules, but the local server holds one list: when you switch workspace, the schedules of the other one stop, and when you come back they start over (a full interval before the next run, history and alert state lost, so one that was already failing may announce it again). To watch several workspaces at once, export each with **Export for a server**.
+- **It runs while Apilix is open.** The local server runs the schedules and keeps their state in memory only: after a restart the app sends the list again, and a schedule that was already failing may announce its failure once more. For monitoring around the clock, use `apilix monitor`.
+- The collection, environment and variables are sent to the server as they are, a moment after you change them; cookies are not (a scheduled run does not carry your cookie jar). A schedule whose collection, preset or environment was deleted does not run, and says why.
+- **Webhook URLs stay on this computer**, in this app's storage for the workspace: they are not in the collection, its exports, snapshots or sync. The server never sends a URL back to the app, only its host. Alerts carry what the CLI's carry: failed requests with the query string removed and credentials masked.
+- **Export for a server**: the button downloads `apilix-monitor.tar`, the schedules of the workspace as a folder for `apilix monitor`, so they run around the clock without the app. Unpack it (`tar -xf apilix-monitor.tar`) on a machine with the Apilix CLI, copy `.env.example` to `.env`, fill in the webhook URLs, and start `set -a; . ./.env; set +a; apilix monitor monitor.json`. Under systemd, run that command as the service and put the variables in `EnvironmentFile=`; the CLI stops cleanly on SIGTERM.
+  - The folder holds `monitor.json` (one target per schedule, with its own alert rules), the collections (with their run presets) and the environments, globals and collection variables the schedules use. **Webhook URLs are not exported**: `monitor.json` only names the variable that holds each one (`APILIX_WEBHOOK_<SCHEDULE>_<n>`), which `.env.example` lists.
+  - **The environments are written with their secrets**, as the schedules need them to run: keep the folder private. Paused schedules and those whose collection, preset or environment is gone are left out, and the message says how many. Response schemas used by a collection travel inside its file (with the schema mode of the app), so a strict schema still fails the run; database connections are not part of the folder.
+- A request counts as failed when it errors or one of its tests or assertions fails. A response with a bad status code and no assertion on it passes, as in a normal run: give the requests of a scheduled collection a **status** assertion (Assertions tab).
+
+### Finding flaky tests
+
+`apilix flaky <report.json|dir>...` reads several JSON reports of the same collection (files, or directories of `.json` files) and tells which requests and tests are unstable. Reports are ordered by their date (the order of the arguments when a report has none). Each request is observed once per iteration of each run (a request run several times in one iteration, with `setNextRequest()`, counts once and is failed if any execution failed); skipped requests are ignored. Requests are matched by id; when any report lacks ids (reports from older versions), all reports are matched by name, method and URL instead.
+
+| Status | Meaning |
+|---|---|
+| `FLAKY` | The result changes back and forth, or the request is green only because of a retry |
+| `REGRESSED` | It passed, then fails from some run on |
+| `FIXED` | It failed, then passes from some run on |
+| `ALWAYS FAILS` | It never passed |
+
+A request needs at least 3 observations (`--min-runs <n>` to change it) before it is judged. Inside an unstable request, the unstable tests are listed with their failure rate.
+
+Options: `--format text|json`, `--out <file>`, `--fail-on-flaky` (exit code `1` when a request is flaky, `0` otherwise: without it the command only reports).
+
+```bash
+apilix flaky artifacts/nightly/ --fail-on-flaky
+```
+
+#### Unstable requests in the Runner
+
+When a run has finished, the Runner shows **Unstable requests**: the requests (and tests) that do not give the same result from one run to the next, with the same statuses as `apilix flaky`. A request that is flaky or has regressed also gets a badge in the results. The panel needs at least 3 remembered runs; the HTML report you export from the Runner includes the same list.
+
+Which runs are remembered is set in **Settings → Appearance → Runner history**:
+
+- **Simple**: the last 5 runs and the runs you saved.
+- **Complete**: also a compact copy of every finished run (no response bodies or headers), up to 50 per collection and 300 overall. A run of more than 5,000 results is not kept.
+
+The default is **Complete on the desktop app** (the history is a file next to the other run files) and **Simple on the web** (browser storage is small). Switching to Complete starts the history from the next run.
+
+### HTML report
+
+`--reporter html` (or `all`) produces one HTML file with no script and no external resource, so it can be attached to a ticket or opened offline:
+
+- the verdict and the summary (requests, passed, failed, request errors, skipped, schema warnings, budget breaches, duration)
+- the performance budgets, with the requests above the limit and the measured p95
+- the run configuration (preset, tags, iterations, retries...)
+- every request of every iteration, with filters (all, failed, retried, over budget, skipped), a response-time bar, and a detail with the request, response, tests, script logs, warnings and child requests
+
+Credentials are **masked by default**: sensitive headers, URL query values, request and response bodies, script logs and error messages. Pass `--include-credentials` to keep them. Response bodies longer than 20,000 characters are cut in the HTML; the JSON report keeps them whole. The JSON report itself is not masked.
+
+#### Exporting a report from the Runner
+
+Once a run has finished (or when you view a saved run), **Export report** in the results bar downloads it as:
+
+- **HTML report**: the same page as `--reporter html`.
+- **JSON report**: the format of `apilix run --reporter json`, so the file works with `apilix run --rerun-failed` and `apilix compare`.
+- **JUnit XML**: for CI dashboards.
+
+**Mask credentials** is checked by default and applies to the HTML and JSON files (headers, URL parameters, bodies, script logs, data rows). Untick it to keep the literal values. The Runner does not time a run as a whole, so reports exported from it have no start time and no duration, and the run configuration only lists the settings the Runner records (retries, iterations, delay, child requests, conditional flow, budgets).
+
+To build the HTML later from a JSON report: `apilix report run.json --out report.html` (`--theme dark|light|auto`, `--include-credentials`).
+
 Output rules:
 
 - `--reporter table` prints to terminal only.
 - `--reporter json` writes JSON to standard output unless `--out` or `--out-dir` is set.
 - `--reporter junit` writes JUnit XML to standard output unless `--out` or `--out-dir` is set.
-- `--reporter both` requires `--out-dir` and writes `apilix-run.json` plus `apilix-run.junit.xml`.
+- `--reporter html` writes a self-contained HTML report to standard output unless `--out` or `--out-dir` is set (`apilix-run.html`). See [HTML report](#html-report).
+- `--reporter all` requires `--out-dir` and writes `apilix-run.json`, `apilix-run.junit.xml` and `apilix-run.html`. It replaces the former `both` reporter, which now fails with a message pointing to `all`.
 - Invalid collection files, unreadable files, malformed JSON, and malformed CSV input fail immediately with exit code `2`.
+- In the JSON report, each request result carries a `requestId` (the id of the request in the collection) in addition to its `name`. Names are not unique, so tools that match results between two runs should use `requestId`. Requests without an id, and reports produced before this field existed, do not have it.
 
 ### CLI Examples
 
@@ -171,7 +344,7 @@ npm run cli -- run \
   ./collection.json \
   -e ./environment.json \
   --csv ./users.csv \
-  --reporter both \
+  --reporter all \
   --out-dir ./artifacts
 ```
 
@@ -321,7 +494,7 @@ Linux:
 Windows (PowerShell):
 
 ```powershell
-.\dist\cli\apilix-win.exe run .\collection.json -e .\environment.json --reporter both --out-dir .\artifacts
+.\dist\cli\apilix-win.exe run .\collection.json -e .\environment.json --reporter all --out-dir .\artifacts
 ```
 
 If you rename one binary to `apilix` and put it on your `PATH`, you can use shorter commands:
@@ -334,7 +507,7 @@ apilix run ./collection.json --reporter junit --out ./artifacts/apilix.junit.xml
 > **Tips**
 >
 > - Use `--csv` or `--data` when each row/object should become a separate iteration; `--iterations` is only used when no data file is supplied. You cannot use both flags at once.
-> - Use `--reporter both --out-dir ...` when your CI system needs JUnit for test dashboards and JSON for later analysis.
+> - Use `--reporter all --out-dir ...` when your CI system needs JUnit for test dashboards, JSON for later analysis and HTML to share with people who do not read JSON.
 > - Use `--retry` for flaky tests or rate-limited endpoints. The `retryAttempts` count is included in the JSON report and annotated in the JUnit `classname` attribute.
 
 ### CLI Flags Reference
@@ -350,15 +523,23 @@ apilix run ./collection.json --reporter junit --out ./artifacts/apilix.junit.xml
 | `--csv <path>` | | CSV file for data-driven iterations (one row = one iteration) |
 | `--data <path>` | | JSON array file for data-driven iterations (one object = one iteration) |
 | `--iterations <n>` | | Number of iterations when no data file is supplied (default: `1`) |
+| `--tag <tags>` | | Run only the requests with one of these tags, folder tags included (comma-separated, repeatable; see [Run by Tags from the CLI](#run-by-tags-from-the-cli)) |
+| `--exclude-tag <tags>` | | Skip the requests with any of these tags (comma-separated, repeatable) |
+| `--preset <name\|id>` | | Run a preset stored in the collection (see [Run Presets from the CLI](#run-presets-from-the-cli)); options typed on the command line win |
+| `--rerun-failed <report.json>` | | Re-run only the requests that failed in a previous JSON report (see [Re-run Failed Requests from the CLI](#re-run-failed-requests-from-the-cli)) |
+| `--budget-max-ms <ms>` | | Performance budget: fail any request slower than this (see [Performance Budgets from the CLI](#performance-budgets-from-the-cli)) |
+| `--budget-p95-ms <ms>` | | Performance budget: fail the run when the p95 of the response times is above this |
 | `--retry <n>` | | Max retries per request on failure (0–10, default: `0`) |
 | `--retry-delay <ms>` | | Base delay between retries in ms (default: `1000`) |
 | `--retry-backoff <type>` | | Backoff strategy: `fixed` (default) or `exponential` |
 | `--retry-on <target>` | | What triggers a retry: `both` (default), `failures`, or `errors` |
 | `--mongo-uri <uri>` | | Override MongoDB connection URI for all MongoDB requests in the collection |
 | `--mongo-db <db>` | | Override MongoDB database name for all MongoDB requests |
-| `--reporter <type>` | | Output format: `table` (default), `json`, `junit`, or `both` |
-| `--out <path>` | | Write `json` or `junit` output to this file instead of stdout |
-| `--out-dir <path>` | | Write both report files here (required for `--reporter both`) |
+| `--reporter <type>` | | Output format: `table` (default), `json`, `junit`, `html`, or `all` |
+| `--out <path>` | | Write `json`, `junit` or `html` output to this file instead of stdout |
+| `--out-dir <path>` | | Write the report files here (required for `--reporter all`) |
+| `--report-theme <theme>` | | Theme of the HTML report: `dark` (default), `light` or `auto` |
+| `--include-credentials` | | HTML report: keep literal credentials (masked by default) |
 | `--timeout <ms>` | | Per-request timeout in milliseconds (default: `30000`) |
 | `--execute-child-requests` | | Execute HTTP calls made inside scripts via `apx.executeRequest()` |
 | `--no-conditional-execution` | | Ignore `setNextRequest()` calls; run requests in listed order |
@@ -436,6 +617,124 @@ Use IDs from this file in:
 - `request.sql.connectionId` (legacy SQL compatibility)
 - `request.mongodb.connection.connectionId` (named MongoDB)
 
+### Re-run Failed Requests from the CLI
+
+Save the JSON report of a run, then run again only what failed:
+
+```bash
+node bin/apilix.js run ./collection.json -e ./env.json --reporter json --out run1.json
+node bin/apilix.js run ./collection.json -e ./env.json --rerun-failed run1.json --reporter json --out run2.json
+```
+
+- A request counts as failed when it has a request error or at least one failed test.
+- Only the iterations that had a failure are run again, with the **same data row** and the **same iteration number** as in the first run (so `run2.json` can be compared with `run1.json`). The new report records the first run in `config.rerunOf`.
+- You still pass the collection, environment and other options yourself: the report does not store them.
+- Do not combine it with `--csv`, `--data` or `--iterations` (exit code `2`).
+- If the report has no failure, nothing runs and the exit code is `0`.
+- Failures are matched by request id. A report made before ids were recorded is matched by name, method and URL, with a warning. A failed request that no longer exists in the collection is skipped with a warning; if none of them exists, the command stops with exit code `2`.
+- **Limit:** each iteration starts from a clean set of variables, so a request that relied on a value set by an earlier request of the same iteration (a token from a login request, for example) may fail when run alone. Re-run the whole iteration in that case.
+- If a script in a re-run jumps with `setNextRequest()` to a request that is not part of the re-run, the jump is treated as a missing target and the iteration ends.
+
+### Performance Budgets from the CLI
+
+Fail a run when the API gets too slow, without mixing that up with a broken API:
+
+```bash
+node bin/apilix.js run ./collection.json --budget-max-ms 800 --budget-p95-ms 400
+```
+
+- `--budget-max-ms <ms>`: every request must answer within this time. Each request gets a synthetic test `Budget: response time <= N ms`, shown with the other tests and in the JUnit report. A slow request fails it with the measured time.
+- `--budget-p95-ms <ms>`: the 95th percentile (nearest rank) of the response times of the whole run must stay under this value. Requests that got no response are left out, and so are the child requests of scripts.
+- Both are optional and can be combined. Values are milliseconds between 1 and 3 600 000; anything else is a usage error (exit code `2`).
+- Exit code `3` means a budget was exceeded **and nothing else failed**. If an assertion fails or a request errors, the exit code stays `1`, so a pipeline can tell "slower" from "broken".
+- The JSON report gets a `budgets` section (`maxMs`, `p95Ms`, `p95ValueMs`, `maxBreaches`, `p95Breached`) and `summary.budgetFailed`. The run summary line on stderr adds a `Budgets:` line.
+- Budget tests count as failed tests, so `--rerun-failed` runs the slow requests again too.
+
+### Run Presets from the CLI
+
+A preset is a named run configuration stored in the collection file, under `apilix.presets`:
+
+```json
+{
+  "info": { "name": "Shop API" },
+  "item": [ ... ],
+  "apilix": {
+    "presets": [
+      { "id": "p-smoke", "name": "Smoke", "requestIds": ["req-login", "req-health"], "iterations": 1, "bail": true, "budgetMaxMs": 800 },
+      { "id": "p-fast", "name": "Fast checks", "tags": ["smoke"], "excludeTags": ["slow"] }
+    ]
+  }
+}
+```
+
+```bash
+node bin/apilix.js run ./collection.json -e ./env.json --preset Smoke
+```
+
+- `--preset` takes the name (case-insensitive) or the id. `requestIds` is the list of requests to run, **in that order**; leave it out to run the whole collection.
+- A preset selects requests with `requestIds` (run in that order), with a tag filter (`tags`: any of, `excludeTags`: none of; see [Run by Tags from the CLI](#run-by-tags-from-the-cli)), or both: the tags then narrow the listed requests, whose order is kept. With tags only, the requests run in tree order and requests tagged later are included.
+- **`--tag` and `--exclude-tag` typed on the command line win**, each on its own: `--preset "Fast checks" --exclude-tag flaky` keeps the preset's `tags` and replaces its `excludeTags`.
+- Supported options: `iterations`, `delay`, `executeChildRequests`, `conditionalExecution`, `bail`, `maxRetries`, `retryDelay`, `retryBackoff`, `retryOn`, `budgetMaxMs`, `budgetP95Ms`. Invalid values are dropped.
+- **Options typed on the command line win** over the preset (`--preset Smoke --iterations 3` runs 3 iterations).
+- A preset never holds a data file, an environment or a secret: pass `-e`, `--csv`, `--data` yourself.
+- Requests of the preset that no longer exist are skipped with a warning. If none exists, or the preset is unknown, the command exits with `2`. `--preset` cannot be combined with `--rerun-failed`.
+- The JSON report records the preset in `config.preset`.
+
+### Run by Tags from the CLI
+
+Requests and folders can carry tags, stored in the collection file under `apilix.tags` of each item. A request has its own tags plus those of every folder above it:
+
+```json
+{
+  "item": [
+    { "id": "req-login", "name": "Login", "apilix": { "tags": ["smoke", "auth"] }, "request": { ... } },
+    { "name": "Reports", "apilix": { "tags": ["slow"] }, "item": [ ... ] }
+  ]
+}
+```
+
+Tags are case-insensitive (stored in lower case) and made of letters, digits and `. _ : / -`, up to 40 characters, 20 per item.
+
+```bash
+# requests tagged smoke OR auth
+apilix run ./collection.json --tag smoke,auth
+
+# everything except the slow requests
+apilix run ./collection.json --exclude-tag slow
+
+# a preset, restricted to its smoke requests (the preset order is kept)
+apilix run ./collection.json --preset Nightly --tag smoke
+```
+
+- `--tag` keeps a request when it has **at least one** of the tags; `--exclude-tag` drops it when it has **any** of them. Both flags can be repeated and take comma-separated lists.
+- Without `--preset`, the kept requests run in tree order.
+- Requests that a kept request starts with `setNextRequest()` still run when conditional execution is on.
+- An invalid tag, a filter that keeps no request, or tags combined with `--rerun-failed` is a usage error (exit code `2`).
+- The JSON report records the filter in `config.tags` and `config.excludeTags`.
+
+### Compare Two Runs from the CLI
+
+Compare two JSON reports of the same collection, for example the last green run and the run of a pull request:
+
+```bash
+node bin/apilix.js compare baseline.json current.json
+node bin/apilix.js compare baseline.json current.json --format json --out diff.json
+```
+
+Requests are matched inside the same iteration number, by request id (by name, method and URL when a report has no ids). Each request is one of:
+
+| Label | Meaning |
+|---|---|
+| `REGRESSION` | Passed in the first report, fails in the second, **or** already failed and now has a test that newly fails |
+| `FIXED` | Failed in the first report, passes in the second |
+| `STILL FAILING` | Fails in both, with the same failing tests |
+| `CHANGED` | Same pass/fail state, but the status code or the list of tests differs |
+| `ADDED` / `REMOVED` | Only in the second / only in the first report |
+
+A request is also listed as `SLOWER` or `FASTER` when its response time changed by at least `--time-min-ms` (default 100) **and** `--time-min-pct` (default 25). Unchanged requests are not listed.
+
+Exit codes: `1` when there is at least one `REGRESSION`, `0` otherwise (slower requests and other changes are reported but do not fail the command), `2` for a usage error such as an unreadable file or a file that is not an Apilix JSON report. `--format json` writes a `kind: "comparison"` document with the summary and every entry.
+
 ### TLS and Certificates
 
 The CLI supports three levels of TLS credential configuration.
@@ -480,7 +779,8 @@ Use `--client-cert` and `--client-key` together to present a client certificate 
 |---|---|
 | `0` | Successful run — no failed assertions and no request errors |
 | `1` | One or more failed assertions, request errors, or runner flow errors (including `strict` response schema violations) |
-| `2` | Invalid CLI usage or unreadable / invalid input file (collection, environment, CSV, JSON data), or an invalid `--schema-mode` / `--schema-timeout` |
+| `2` | Invalid CLI usage or unreadable / invalid input file (collection, environment, CSV, JSON data), or an invalid `--schema-mode` / `--schema-timeout` / `--budget-*` value |
+| `3` | A [performance budget](#performance-budgets-from-the-cli) was exceeded and nothing else failed |
 
 Response schema violations in `warn` mode (the default) do not change the exit code; they are counted as `schemaWarnings` in the summary and shown at the end of the completion line.
 
@@ -544,6 +844,23 @@ The **Request Selection Tree** mirrors the collection's folder structure. Each r
 |---|---|
 | `next` (amber) | This request's script calls `setNextRequest()` — it will influence execution order |
 | `child` (violet) | This request's script calls `apx.executeRequest()` — it spawns child requests at run time |
+| tag (grey) | A tag of the request, its own or one of its folders' (the first three; hover `+N` for the rest) |
+
+### Selecting by Tag
+
+When requests of the collection carry [tags](Collections-and-Requests#tags), a **Filter by tag** row lists every tag with its number of requests. Each click on a tag moves it to the next state:
+
+| State | Look | Effect |
+|---|---|---|
+| Included (first click) | orange, `+` | Only requests with at least one included tag are selected |
+| Excluded (second click) | red, struck through, `−` | Requests with an excluded tag are left out |
+| Cleared (third click) | grey | The tag no longer filters; with no filter left, every request is selected again |
+
+Folder tags count for their requests, and the selection is rebuilt in tree order each time. As soon as you tick, untick or reorder a request by hand, the filter no longer applies and the chips go back to grey.
+
+Saving a [preset](#run-presets) while a filter is active stores the **filter** rather than the list of requests, so requests tagged later are run too.
+
+From the CLI, use `--tag` and `--exclude-tag` (see [Run by Tags from the CLI](#run-by-tags-from-the-cli)).
 
 ### Reordering Requests
 
@@ -554,6 +871,21 @@ The **Execution Order** list below the selection tree shows the selected request
 ---
 
 ## Configuring the Run
+
+### Run Presets
+
+A preset saves the request selection (with its order) and the run options under a name, so you can replay the same run in one click. Presets are stored in the collection (`apilix.presets`): they travel with the exported collection file and the CLI runs them with `apilix run --preset <name>` (see [Run Presets from the CLI](#run-presets-from-the-cli)).
+
+The **Preset** row sits under the collection selector:
+
+| Action | What it does |
+|---|---|
+| **Choose a preset** | Selects the preset's requests in its order and sets its options. Options the preset does not hold go back to their defaults. Requests deleted since the preset was saved are left out, with a warning. |
+| **Save as…** | Saves the current selection and options as a new preset. Names are unique in a collection (case ignored). |
+| **Update** | Replaces the chosen preset with the current selection and options. |
+| **Rename** / **Delete** | Renames or deletes the chosen preset (deleting asks for a confirmation). |
+
+A preset holds: the selected requests (left out when every request runs in tree order or when a [tag filter](#selecting-by-tag) is active, so requests added or tagged later run too) or the tag filter, iterations, delay, retry settings, conditional execution, child requests and performance budgets. It never holds the data file, the environment or any secret. A collection holds at most 50 presets.
 
 ### Iterations
 > When a data file (CSV or JSON) is uploaded, the iteration count is ignored — the runner runs one iteration per data row instead.
@@ -897,6 +1229,38 @@ From this state you can:
 - **Click Run** to re-execute with the same configuration. The notice disappears and new live results replace the historical ones. The new run is automatically added to Recent.
 - **Modify any config** before re-running (e.g. change the iteration count or target environment).
 - **Dismiss the notice** by clicking **×** without triggering a run.
+
+### Re-running Only the Failed Requests
+
+When a run has failures, click **Re-run failed (N)** in the results toolbar, or the circular-arrow icon on the run's row in the sidebar. Only the requests that failed run again, and only in the iterations where they failed.
+
+- A request counts as failed when it has an error or at least one failed test.
+- Each re-run iteration keeps the **data row** and the **iteration number** of the original run, so you can compare it with the first run. Iterations with no failure are skipped. A CSV or JSON data file does not need to be selected again.
+- The new run is listed in Recent like any other run. Its configuration records which run it re-ran (`rerunOf`) and the environment that was active.
+- If the active environment is not the one the original run used, a warning appears before the run starts. The run is not blocked.
+- The button is disabled, with the reason in its tooltip, when the failed requests no longer exist in the collection. Runs recorded before request ids existed are matched by name, method and URL, and the tooltip says the match may be inexact.
+- Conditional execution is off for a re-run, and a `setNextRequest()` that points to a request that is not re-run behaves as an unknown target.
+
+> **Limit:** every iteration starts with empty variables. A request that depended on a value set by an earlier request of the same iteration (a login token, for example) can fail when it runs alone. Re-run the whole collection in that case. The CLI has the same feature: see `--rerun-failed` in [Re-run Failed Requests from the CLI](#re-run-failed-requests-from-the-cli).
+
+### Comparing Two Runs
+
+With results on screen (a finished run, or one loaded from the sidebar), pick another run of the same collection in the **Compare with…** list of the results toolbar. The list holds the recent and saved runs. A **Comparison** panel opens above the summary:
+
+- Counters for **Regressions** (passed before, fails now, or a test that newly fails), **Fixed**, **Still failing**, **Slower** and **Faster**, and the average response time of both runs.
+- One line per request that differs, with the status change, the response times, the error, and the tests that now fail, now pass, were added or removed. **Only differences** (on by default) hides the unchanged requests.
+- Requests are matched inside the same iteration number, by request id; runs recorded before ids existed are matched by name, method and URL, and the panel says so. A request counts as slower or faster only when its response time changed by at least 100 ms and 25 %.
+
+The on-screen results are the newer run and the one you pick is the reference. The comparison closes when you start another run. The same logic is available in a pipeline: see [Compare Two Runs from the CLI](#compare-two-runs-from-the-cli).
+
+### Performance Budgets in the Runner
+
+The **Performance budgets** row of the Runner configuration sets two optional limits, in milliseconds (empty or `0` = off):
+
+- **Each request ≤**: every request that answers slower fails a synthetic `Budget: response time <= N ms` test, listed with its other tests and counted as a failed test.
+- **p95 ≤**: the 95th percentile of the response times of the whole run must stay under the limit.
+
+When a run finishes with budgets set, a **Performance budgets met / exceeded** panel above the metrics lists the slow requests and the measured p95. The limits are stored with the run, so loading a saved run restores them and **Re-run failed** keeps them. They behave like the CLI options described in [Performance Budgets from the CLI](#performance-budgets-from-the-cli); only the exit code `3` is specific to the CLI.
 
 ### Persistence and Limits
 

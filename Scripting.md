@@ -67,6 +67,8 @@ Both share the same variable stores (`apx.environment`, `apx.globals`, etc.).
 
 ---
 
+> Scripts that come from an imported file stay disabled until you review them. See [Import and Export](Import-and-Export#imported-scripts-are-disabled-until-you-review-them).
+
 ## Script Execution Order
 
 Scripts execute in the following order for every request send:
@@ -206,6 +208,47 @@ Key rules:
 - **`apx.test(name, fn)`** — any thrown `Error` inside `fn` marks the test failed. A normal return marks it passed.
 - Multiple `apx.test()` blocks are **independent** — a failure in one does not stop the others.
 - Scripts support **top-level `async/await`**.
+
+### Declarative assertions (no script)
+
+A request can carry checks that are data, not code: `item.apilix.assertions` in the collection. They run after the request, in the Runner, the CLI, the MCP server and a single send, and their results are ordinary test results (they appear next to your script tests, count in the summary, trigger retries and `--bail`, and are tracked by flaky detection). You build them in the **Assertions** tab of the request (no script): pick the check, the condition and the value; a row is saved as soon as it is complete (an incomplete one says what is missing), can be switched off with its checkbox, and shows whether it passed on the last response. **Suggest from the last response** adds a starting set: the status, the content type, a time limit with room to spare, and the type (or format: UUID, e-mail, date) of each JSON field, without copying any value. They are stored in the collection file as below, so they can also be written by hand.
+
+```json
+"apilix": { "assertions": [
+  { "type": "status", "op": "class", "value": "2xx" },
+  { "type": "time",   "op": "lt", "value": "500" },
+  { "type": "header", "op": "contains", "name": "content-type", "value": "json" },
+  { "type": "json",   "op": "format", "path": "data.id", "value": "uuid" },
+  { "type": "json",   "op": "equals", "path": "data.owner", "value": "{{userName}}" },
+  { "type": "json",   "op": "length-gt", "path": "items", "value": "0" }
+] }
+```
+
+| `type` | `op` |
+|---|---|
+| `status` | `equals`, `not-equals`, `in` (a list of codes), `class` (`2xx`) |
+| `time` | `lt`, `lte` (milliseconds) |
+| `header` (`name`, case-insensitive) | `exists`, `not-exists`, `equals`, `not-equals`, `contains`, `starts-with` |
+| `body` (raw text) | `contains`, `not-contains`, `equals`, `is-json`, `is-empty`, `not-empty` |
+| `json` (`path`) | `exists`, `not-exists`, `equals`, `not-equals`, `contains`, `not-contains`, `gt`, `gte`, `lt`, `lte`, `type` (`string`, `number`, `boolean`, `object`, `array`, `null`), `length-equals`, `length-gt`, `length-lt`, `format` (`uuid`, `iso-date`, `email`, `url`) |
+
+A `path` is written `data.items[0].id`, `$.a["b c"]` or `[0].x`. `{{variables}}` work in `value`. `body` and `json` checks read the response text as it was sent, not the re-indented version the response viewer shows. `"enabled": false` turns an assertion off. At most 100 per request; a malformed assertion is ignored rather than failing the run. Test names are generated (`Status is 200`, `JSON data.id is uuid`) and stay the same from one run to the next.
+
+### Convert script tests to assertions
+
+When the **Tests** tab holds tests that are plain checks, a bar above the editor says so (*2 tests can become assertions*) and **Convert to assertions…** opens a preview: each test with the assertions it would become, and the tests that stay scripts with the reason. Tick what you want, click **Convert**: the tests leave the script and the assertions are added to the **Assertions** tab. Nothing changes before that. The assertions are saved on the request at once; the change to the script stays in the editor until you save the request.
+
+Only what means exactly the same is converted, on any response (this is checked by running every form of the list below against the real script engine and the assertion evaluator, on nine different responses). A test is converted only when **every** statement of it is in the list; otherwise it stays a script, whole. The name of a converted test is replaced by the description of its assertion (the name is what flaky detection tracks).
+
+| In the test | Becomes |
+|---|---|
+| `apx.response.to.have.status(200)`, `.to.be.ok()`, `apx.expect(apx.response.code).to.equal(200)` / `.to.not.equal(404)` / `.to.be.oneOf([200, 201])` | `status` equals, is in class 2xx, not-equals, in |
+| `apx.expect(apx.response.responseTime).to.be.below(500)` / `.to.be.at.most(500)` | `time` lt, lte |
+| `apx.response.to.have.header("X")`, `apx.expect(apx.response.headers.get("X")).to.exist` / `.to.not.exist` / `.to.equal("v")` / `.to.include("v")` / `.to.startWith("v")` | `header` exists, not-exists, equals, contains, starts-with |
+| `apx.response.to.have.body("t")`, `.to.have.jsonBody()`, `apx.expect(apx.response.text()).to.include("t")` / `.to.not.include("t")` / `.to.equal("t")` | `body` contains, is-json, not-contains, equals |
+| `apx.expect(json.a.b[0]).to.be.a("string")` (also number, boolean, array), `.to.equal(literal)`, `.to.be.true` / `.false` / `.null`, `apx.expect(json).to.have.property("name"[, literal])` | `json` type, equals (with a type check, so that `"1"` and `1` stay different), exists |
+
+`json` is `apx.response.json()`, or a constant that holds it (`const json = apx.response.json();`, also `const data = json.data`). `pm` works like `apx`. A test that reads a value the script changes (`json.data.name = "x"`, `delete`, `push`, or the value handed to a function that could change it) stays a script, wherever in the script that happens: it would not check the response any more. Simply reading the value elsewhere (`apx.environment.set("id", json.data.id)`, `console.log`, a comparison) does not prevent the conversion. If the same assertion already exists but is switched off, the conversion switches it on. What is **not** converted, because an assertion would not say the same: a check on a number (`above`, `below` on a field: a script compares text as numbers), `to.exist` on a field (a `null` value passes the assertion but not the script), `not.equal` on a field (a missing field passes the script only), lengths, `an("object")`, regular expressions, `{{variables}}`, anything with an escape or a template string, loops, conditions, variables and calls.
 
 ### Suggest tests from a response
 
