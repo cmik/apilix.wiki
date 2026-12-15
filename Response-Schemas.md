@@ -24,6 +24,9 @@ A response schema is a named [JSON Schema](https://json-schema.org/) that descri
   - [Schema Checks in the Collection Runner](#schema-checks-in-the-collection-runner)
     - [The Schema Mode Ceiling](#the-schema-mode-ceiling)
     - [What Counts as a Violation](#what-counts-as-a-violation)
+    - [Child Requests](#child-requests)
+    - [Database Results](#database-results)
+    - [XML Responses](#xml-responses)
   - [Schema Checks in the CLI](#schema-checks-in-the-cli)
     - [Flags and Environment Variable](#flags-and-environment-variable)
     - [Where the CLI Reads Schemas and Links](#where-the-cli-reads-schemas-and-links)
@@ -228,6 +231,53 @@ With the default `warn`, no schema violation can fail a run, even if a link is s
 
 In `warn` mode a violation is reported but passes. In `strict` mode it fails the test.
 
+### Child Requests
+
+A request that a script launches with `apx.executeRequest("Name", ...)` is checked like a request of the run, against the schema linked to it, under the same [mode ceiling](#the-schema-mode-ceiling). The result is a test named `Schema: <status> (<request name>)`, added to the request whose script made the call, so a `strict` mismatch fails that request. The child's own result in the console also carries the `Schema: <status>` test.
+
+- It applies in the Runner, in the CLI, and when you send a single request in the app (the app sends the mode set for the Runner).
+- A child without a link, with an empty body, or that failed is not checked (an empty body is not listed on the calling request).
+- A schema that timed out is skipped for the rest of the run, as for the other requests.
+- The links come from the run's `links` when given, otherwise from the child request itself.
+- It counts from test scripts and from pre-request scripts alike.
+- The violation is counted where the call is made. If the same request also runs on its own in the collection, a mismatch is reported once there and once per call.
+
+
+### Database Results
+
+The result of a database request (SQL, Redis, DynamoDB, MongoDB) is checked like an HTTP response. A result that succeeded counts as status **`200`**, so a link set to `200`, `2xx` or `default` applies, and the test is named `Schema: 200`. The schema is checked against the JSON shown in the result view, for example:
+
+| Engine | What the schema describes |
+|---|---|
+| SQL | `{ "rowCount": 2, "columns": [...], "rows": [ {...}, {...} ] }` |
+| Redis, DynamoDB | `{ "result": ... }` |
+| MongoDB | The result document or array, as the JSON view shows it. |
+
+**Infer from the last response** works on these results too. A failed request is not checked. A MongoDB result cut at the 10 MB limit (its JSON is incomplete) is reported as skipped: `Schema: 200`, "result cut at the size limit, not checked".
+
+### XML Responses
+
+A response whose body is XML (it starts with `<` and is not JSON) is converted to an object, then checked with the same JSON Schema. In the app, the CLI and the Runner alike. **Infer from the last response** accepts an XML body as well.
+
+| XML | Object |
+|---|---|
+| `<order><id>7</id></order>` | `{ "order": { "id": "7" } }`: the root element name is kept. |
+| `<order><id>7</id></order>` | The value of `id` is `"7"`: an element with only text is a **string** (XML has no numbers or booleans). |
+| `<empty/>` | `""` |
+| `<a id="1"/>` | `{ "a": { "@id": "1" } }`: attributes are keys starting with `@`. |
+| `<b n="2">hi</b>` | `{ "b": { "@n": "2", "#text": "hi" } }`: text next to attributes or children is `#text`. |
+| `<l><i>1</i><i>2</i></l>` | `{ "l": { "i": ["1", "2"] } }`: repeated elements become an array. |
+| `<l><i>1</i></l>` | `{ "l": { "i": "1" } }`: **one** element stays a value, not an array. |
+| `<s:Body>` | `"s:Body"`: namespace prefixes are kept as written, `xmlns` attributes are `@xmlns:s`. |
+
+Because of the last two rows, a schema for an element that may repeat should accept both forms, for example `{ "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ] }`. **Infer from the last response** does this for you: every child element of an XML sample gets that `anyOf` (the root, attributes and `#text` do not).
+
+Text is trimmed where it is plain text in the document. Whitespace written in a CDATA section or as a character reference (`&#32;`) is kept. A body that is an HTML page (`<!DOCTYPE html>`, `<html>`) is not XML: it is reported as not valid JSON.
+
+Comments, the XML declaration and processing instructions are ignored; CDATA is text. The five predefined entities (`&lt;` `&gt;` `&amp;` `&quot;` `&apos;`) and numeric references are decoded.
+
+For safety a document with a **DOCTYPE or an entity declaration is refused** (it is reported as a violation with the reason), so no external entity is read and no entity expands. Documents over 5 MB, nested more than 100 levels, or with more than 50,000 elements are refused too.
+
 ---
 
 ## Schema Checks in the CLI
@@ -360,7 +410,7 @@ Behavior to know:
 - The failure message shows the first violation with its path, for example `Expected value to match schema: /email must match format "email"`.
 - An unknown name throws an error that lists the available names: `matchSchema: unknown schema "Usr". Available schemas: Error, User`. With an empty library it reads `No response schemas are defined for this collection.` Inside `apx.test()` the error fails that test.
 - A schema that cannot be compiled, a validation that times out, and (in the standalone CLI binary) a regular expression rejected by the static check throw errors starting with `matchSchema:`.
-- Named schemas are **not available** in child requests run through `apx.executeRequest()`: the child's scripts do not receive the library, so `matchSchema("Name")` throws an unknown-schema error there. Inline schema objects still work. Schema links are also not checked on child requests.
+- Named schemas are available in the scripts of child requests run through `apx.executeRequest()`. See [Child requests](#child-requests) for the link checks.
 - Schemas reach scripts from the workspace library when you send a request or start a run in the app, and from `collection.apilix.schemas` in the CLI.
 
 ---
@@ -451,7 +501,7 @@ Both routes accept a JSON body of up to 2 MB (`413` above that, `400` for malfor
 
 | Route | Schema-related fields |
 |---|---|
-| `POST /api/execute` | `schemas`: array of `{ name, schema }` (extra fields are ignored) so scripts can call `matchSchema("Name")`. |
+| `POST /api/execute` | `schemas`: array of schema entries (`id`, `name`, `schema`) so scripts can call `matchSchema("Name")` and so child requests can be checked. `schemaMode` (`off`, `warn`, `strict`; other values return `400`): checks the child requests run with `apx.executeRequest()`. Absent means no check. |
 | `POST /api/run` | In the `data` JSON: `schemaMode` (`off`, `warn`, `strict`; other values return `400`), `schemas` (array of schema entries with `id`, `name`, `schema`), and `links` (object keyed by request id with an array of links, which takes precedence over the links stored on the request). |
 | `POST /api/settings` | `schemas.validationTimeoutMs` sets the validation time limit (clamped to 100 to 10000 ms). |
 
@@ -459,12 +509,11 @@ Both routes accept a JSON body of up to 2 MB (`413` above that, `400` for malfor
 
 ## Limits and Known Gaps
 
-- **JSON only.** XML responses and database results are not validated yet; they are planned for a later version.
+- **No XSD.** XML is checked as the object it converts to (see [XML Responses](#xml-responses)), with a JSON Schema, not with an XSD. XML has no types, so every value is a string.
 - **Dialect.** The validator is Ajv in non-strict mode with draft-07 behavior plus the standard formats. JSON Schema 2019/2020 keywords it does not know are ignored without error (the editor shows a note). A root `$schema` URI is dropped before validation.
 - **Renaming.** Renaming a schema does not rewrite scripts that call `matchSchema("<name>")` or `$ref`s in other schemas.
 - **Blocking validation.** Validation is synchronous and blocks the server thread for up to the [time limit](#validation-time-limit).
 - **Standalone binary.** No real time limit in the `pkg` binary, see [Standalone Binary Caveat](#standalone-binary-caveat).
-- **Child requests.** Named schemas and link checks do not apply to requests run with `apx.executeRequest()`.
 - **Single sample in the UI.** Inference from the app uses the last response; multi-sample inference and the `requiredThreshold` / `additionalProperties` options are available through the HTTP API.
 
 ---
