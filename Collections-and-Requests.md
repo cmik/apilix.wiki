@@ -259,7 +259,7 @@ A **Script Snippets Library** button opens a panel of reusable code snippets (HM
 
 ### Response Schemas
 
-Open the **Schema** tab to link a JSON Schema from the workspace schema library to each response status of the request (`200`, `4xx`, `default`), create a schema from the last response with **Infer from last response**, and choose a per-link mode (**Run mode**, **Off**, **Warn**, **Strict**). After you send the request, the response status bar shows a badge with the result of the check. The Collection Runner and the CLI use the same links. See [Response Schemas](Response-Schemas).
+Open the **Schema** tab to link a JSON Schema from the workspace schema library to each response status of the request (`200`, `4xx`, `default`), create a schema from the last response with **Infer from last response**, and choose a per-link mode (**Run mode**, **Off**, **Warn**, **Strict**). After you send the request, the response status bar shows a badge with the result of the check. The Collection Runner and the CLI use the same links. See [Response Schemas](Response-Schemas). The tab only lists the schemas linked to this request; to search, edit or delete schemas of the library, use **Manage in Schemas**.
 
 ### Tags
 
@@ -490,6 +490,12 @@ Apilix supports multiple request tabs open simultaneously.
 | Focus the URL bar | `Cmd+L` / `Ctrl+L` |
 
 Each tab maintains its own state independently — you can configure a POST request in one tab while reviewing the response to a GET in another. A dot indicator on the tab means there are unsaved changes.
+
+---
+
+## Hiding the Side Panel
+
+The left panel (workspace switcher, collection tree, history) can be folded away to give the request more room. Click the panel button at the left of the top bar, or press `Cmd+B` / `Ctrl+B`; the same button opens it again. Picking another view in the menu on the far left, pressing `Cmd+E` / `Ctrl+E`, or choosing **Show in tree view** on a request tab, also opens it. The panel keeps its open folders and filter while hidden. Apilix remembers the choice between sessions. The width you dragged is kept.
 
 ---
 
