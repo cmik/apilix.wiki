@@ -348,9 +348,9 @@ Apilix does not explore an API by itself. An agent can, with its own tools (HTTP
    ```bash
    claude mcp add apilix-write -- apilix mcp --workspace /absolute/path/to/api --no-run --allow-write
    ```
-   (or use [`packages/mcp/examples/mcp.write-only.json`](https://github.com/cmik/apilix/blob/v1.0.0-beta.37/packages/mcp/examples/mcp.write-only.json)). Ask, for example: *"Read https://api.example.com/openapi.json, build a Postman collection grouped by tag with {{baseUrl}} and {{token}} variables, and save it with import_collection as api/example.postman_collection.json."*
+   (or use [`packages/mcp/examples/mcp.write-only.json`](https://github.com/cmik/apilix/blob/v1.0.0-beta.38/packages/mcp/examples/mcp.write-only.json)). Ask, for example: *"Read https://api.example.com/openapi.json, build a Postman collection grouped by tag with {{baseUrl}} and {{token}} variables, and save it with import_collection as api/example.postman_collection.json."*
 2. **Review**: open the file (or the folder in the desktop app) and read it, **including the scripts**. A collection written by an agent is untrusted code until you have read it.
-3. **Verify session**: restart with the run tools, limited to the API host, and without write ([`mcp.verify.json`](https://github.com/cmik/apilix/blob/v1.0.0-beta.37/packages/mcp/examples/mcp.verify.json)).
+3. **Verify session**: restart with the run tools, limited to the API host, and without write ([`mcp.verify.json`](https://github.com/cmik/apilix/blob/v1.0.0-beta.38/packages/mcp/examples/mcp.verify.json)).
    ```bash
    claude mcp remove apilix-write
    claude mcp add apilix-verify -- apilix mcp --workspace /absolute/path/to/api --allow-host api.example.com
